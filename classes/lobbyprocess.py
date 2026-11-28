@@ -35,7 +35,7 @@ class LobbyProcess :
 		logging.info(f"Approving {user}({user.id}) in {guild.name}({guild.id}) by {staff} "
 		             f"(age: {age}, idverify: {idverify}, reverify: {reverify})")
 		# updates user's age if it exists, otherwise makes a new entry
-		exists = UserTransactions().update_user_dob(user.id, dob, guild.name, override=True)
+		exists = UserTransactions().update_user_dob(user.id, dob, guild.name, override=True, guild_id=guild.id)
 
 		# changes user's roles; adds
 

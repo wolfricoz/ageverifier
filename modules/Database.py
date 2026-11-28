@@ -15,6 +15,7 @@ from classes.kernel.LocalCacheStorage import LocalCacheStorage
 from classes.lobbyprocess import LobbyProcess
 from classes.whitelist import whitelist
 from databases.current import Users
+from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
 from databases.transactions.ServerTransactions import ServerTransactions
 from databases.transactions.UserTransactions import UserTransactions
 from databases.transactions.VerificationTransactions import VerificationTransactions
@@ -88,8 +89,12 @@ class Database(commands.GroupCog, name="database", description="Commands for int
 		if not userdata :
 			await interaction.followup.send(f"No entry available for {user.mention}", ephemeral=True)
 			return
+		# Any server that verified the user may look them up, not only the most recent one. The name match
+		# covers records from before age_verifications that the migration's backfill couldn't place.
+		verified_here = (AgeVerificationTransactions().verified_in(user.id, interaction.guild.id)
+		                 or userdata.server == interaction.guild.name)
 		if not permissions.check_dev(interaction.user.id) and (
-				user not in interaction.guild.members or userdata.server != interaction.guild.name) :
+				user not in interaction.guild.members or not verified_here) :
 			await interaction.followup.send(
 				"The user is not in the server and the date of birth was not added in this server.", ephemeral=True)
 			return
@@ -132,7 +137,7 @@ class Database(commands.GroupCog, name="database", description="Commands for int
 		dob = await AgeCalculations.validatedob(dob, interaction)
 		if dob is False :
 			return send_response(interaction, "Invalid date of birth format. Please use mm/dd/yyyy.")
-		UserTransactions().add_user_full(str(user.id), dob, interaction.guild.name)
+		UserTransactions().add_user_full(str(user.id), dob, interaction.guild.name, guild_id=interaction.guild.id)
 		await send_response(interaction, f"{user.name}({user.id}) added to the database with dob: {dob}")
 		await LobbyProcess.age_log(user.id, dob, interaction)
 
@@ -160,7 +165,7 @@ class Database(commands.GroupCog, name="database", description="Commands for int
 		dob = await AgeCalculations.validatedob(dob, interaction)
 		if dob is False :
 			return None
-		UserTransactions().update_user_dob(user.id, dob, interaction.guild.name)
+		UserTransactions().update_user_dob(user.id, dob, interaction.guild.name, guild_id=interaction.guild.id)
 		await send_response(interaction, f"Updated ({user.name}){user.id}'s dob to {dob}")
 		await LobbyProcess.age_log(user.id, dob, interaction, "updated")
 

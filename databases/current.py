@@ -82,6 +82,10 @@ class Users(Base) :
 	deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None)
 
 	join_history: Mapped[list["JoinHistory"]] = relationship("JoinHistory", back_populates="user", cascade="save-update, merge, delete, delete-orphan")
+	# Every server that verified this user; server above only holds the most recent one.
+	age_verifications: Mapped[list["AgeVerifications"]] = relationship("AgeVerifications", back_populates="user",
+	                                                                   cascade="save-update, merge, delete, delete-orphan",
+	                                                                   passive_deletes=True)
 
 
 
@@ -144,6 +148,28 @@ class IdVerification(Base) :
 	user: Mapped["Users"] = relationship(back_populates="id_verification")
 	idmessage: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 	idmessagecreated: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class AgeVerifications(Base) :
+	"""A server that verified a user's age; one row per user per server."""
+	# users.server only remembers the last server that verified someone, so /database get refused every
+	# earlier server. These rows let each of them look the user up. guild is a plain column rather than a
+	# foreign key, like logged_messages: a verification must not depend on the servers table having caught
+	# up with the guild. The rows go with the user (GDPR removal and the inactivity purge) through uid.
+	# The date of birth itself stays on users; a re-verification updates last_verified_at, not a new row.
+	__tablename__ = "age_verifications"
+	__table_args__ = (
+		UniqueConstraint("uid", "guild", name="uq_age_verifications_uid_guild"),
+		Index("ix_age_verifications_guild", "guild"),
+	)
+	id: Mapped[int] = mapped_column(primary_key=True)
+	uid: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.uid", ondelete="CASCADE"), nullable=False)
+	guild: Mapped[int] = mapped_column(BigInteger, nullable=False)
+	# The server's name when it last verified the user, for showing without a Discord lookup.
+	guild_name: Mapped[Optional[str]] = mapped_column(String(1024))
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+	user: Mapped["Users"] = relationship(back_populates="age_verifications")
 
 
 class Timers(Base) :

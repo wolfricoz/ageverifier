@@ -23,7 +23,8 @@ async def verify(user: discord.Member, interaction: discord.Interaction, dob: st
 
 	if not interaction.user.guild_permissions.administrator:
 		return False
-	VerificationTransactions().idverify_update(user.id, dob, interaction.guild.name, server=interaction.guild.name)
+	VerificationTransactions().idverify_update(user.id, dob, interaction.guild.name, server=interaction.guild.name,
+	                                           guild_id=interaction.guild.id)
 	age = AgeCalculations.dob_to_age(dob)
 	dev_log = interaction.client.get_channel(int(os.getenv("DEV")))
 	if dev_log is None:
