@@ -79,22 +79,25 @@ class VerificationTransactions(DatabaseTransactions) :
 			self.commit(session)
 			UserTransactions().update_user_dob(userid, dob, guildname=guildname)
 
-	def idverify_update(self, userid, dob: str, guildname, idverified=True, server=None) :
+	def idverify_update(self, userid, dob: str, guildname, idverified=True, server=None, guild_id: int = None) :
 		with self.createsession() as session :
 
 			userdata = session.scalar(Select(IdVerification).where(IdVerification.uid == userid))
 			if userdata is None :
+				# verification.uid references users; someone ID verified before ever submitting a date of
+				# birth has no user row yet, and the insert below would fail on the foreign key.
+				UserTransactions().add_user_empty(userid, True)
 				verification = IdVerification(uid=userid, reason="User ID Verified", idcheck=False, idverified=idverified, verifieddob=Encryption().encrypt(dob), server=server)
 				session.add(verification)
 				self.commit(session)
-				UserTransactions().update_user_dob(userid, dob, guildname=guildname, override=True)
+				UserTransactions().update_user_dob(userid, dob, guildname=guildname, override=True, guild_id=guild_id)
 				return
 			userdata.verifieddob = Encryption().encrypt(dob)
 			userdata.idverified = idverified
 			userdata.idcheck = False
 			userdata.reason = "User ID Verified"
 			self.commit(session)
-			UserTransactions().update_user_dob(userid, dob, guildname=guildname, override=True)
+			UserTransactions().update_user_dob(userid, dob, guildname=guildname, override=True, guild_id=guild_id)
 
 	def update_verification(self, uid: int, reason: str = None, idcheck: bool = None,
 	                        idverified: bool = None, verifieddob: str = None, server: str = None, idmessage: int = None) :

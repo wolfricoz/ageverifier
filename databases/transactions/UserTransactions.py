@@ -42,12 +42,14 @@ class UserTransactions(DatabaseTransactions) :
 			return item
 
 
-	def add_user_full(self, userid, dob, guildname, override=False) :
+	def add_user_full(self, userid, dob, guildname, override=False, guild_id: int = None) :
+		"""guild_id is the server verifying the user, recorded in age_verifications; leave it out for a
+		write that isn't a verification (a format fix, say)."""
 		with self.createsession() as session :
 			try :
 				userdata: Users = self.get_user(userid, deleted=override)
 				if userdata is not None :
-					self.update_user_dob(userid, dob, guildname)
+					self.update_user_dob(userid, dob, guildname, guild_id=guild_id)
 					return False
 				# noinspection PyTypeChecker
 				item = db.Users(uid=userid, entry=datetime.now(tz=timezone.utc), date_of_birth=Encryption().encrypt(dob),
@@ -55,16 +57,18 @@ class UserTransactions(DatabaseTransactions) :
 				session.add(item)
 				self.commit(session)
 				logging.info(f"User {userid} added to database in {guildname}")
+				self._record_verification(userid, guild_id, guildname)
 				return True
 			except ValueError :
 				return False
 
 
-	def update_user_dob(self, userid: int, dob: str, guildname: str, override=False) :
+	def update_user_dob(self, userid: int, dob: str, guildname: str, override=False, guild_id: int = None) :
+		"""guild_id is the server verifying the user, see add_user_full."""
 		with self.createsession() as session :
 			userdata: Users = self.get_user(userid, deleted=override, session=session)
 			if userdata is None :
-				self.add_user_full(userid, dob, guildname)
+				self.add_user_full(userid, dob, guildname, guild_id=guild_id)
 				return False
 			# noinspection PyTypeChecker
 			userdata.date_of_birth = Encryption().encrypt(dob)
@@ -73,9 +77,18 @@ class UserTransactions(DatabaseTransactions) :
 			userdata.deleted_at = None
 			self.commit(session)
 			logging.info(f"Dob updated for {userid} in {guildname}")
+			self._record_verification(userid, guild_id, guildname)
 			if userdata.date_of_birth is None :
 				return False
 			return True
+
+
+	@staticmethod
+	def _record_verification(userid: int, guild_id: int | None, guildname: str) :
+		if guild_id is None :
+			return
+		from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
+		AgeVerificationTransactions().record(int(userid), int(guild_id), guildname)
 
 
 	def update_user(self, uid: int, entry: datetime = None, date_of_birth: str = None, server: str = None, ip_address: str = None, device_fingerprint: str = None, override=False) :
