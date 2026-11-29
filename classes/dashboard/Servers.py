@@ -2,11 +2,12 @@ import asyncio
 import base64
 import logging
 import os
+from datetime import datetime
 
 import aiohttp
 
+from classes.access import apply_premium_dates
 from databases.current import Servers as dbServers
-from databases.transactions.ServerTransactions import ServerTransactions
 
 
 class Servers:
@@ -58,21 +59,20 @@ class Servers:
 					# 'await' here is key! It yields control back to the loop
 					results = await response.json()
 
+					premium_by_guild = {}
 					for res in results :
 						server_id = res.get('id', 0)
-						if server_id == 0 :
+						if server_id == 0 or res.get('premium') is None :
 							continue
-						if res.get('premium') is None:
-							continue
+						try :
+							# Parsed here like the push endpoint does, rather than handing the raw string to the database.
+							premium_by_guild[int(server_id)] = datetime.fromisoformat(res['premium'])
+						except (TypeError, ValueError) :
+							logging.warning(f"Dashboard sent an unreadable premium date for {server_id}: {res['premium']!r}")
 
-						# Offload the DB update to a thread if it's a blocking DB call
-						await asyncio.to_thread(
-							ServerTransactions().update,
-							server_id,
-							premium=res.get('premium')
-						)
-
-						logging.info(f"Server {server_id} updated: {res}")
+					changed = await apply_premium_dates(premium_by_guild)
+					if changed :
+						logging.info(f"Premium changed for {len(changed)} servers: {changed}")
 
 					logging.info(f"{len(guilds)} Servers updated successfully.")
 

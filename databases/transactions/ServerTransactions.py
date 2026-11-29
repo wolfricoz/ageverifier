@@ -12,6 +12,13 @@ from resources.data.config_variables import VERIFICATION_KEY, VerificationMethod
 	lobby_approval_toggles
 
 
+def as_utc(value: datetime.datetime) -> datetime.datetime :
+	"""Converts an aware datetime to UTC; naive ones are taken to already be UTC."""
+	if value.tzinfo is None :
+		return value.replace(tzinfo=datetime.UTC)
+	return value.astimezone(datetime.UTC)
+
+
 class ServerTransactions(DatabaseTransactions) :
 
 	def add(self, guildid: int, active: bool = True, name: str = "", owner: discord.Member = None, member_count: int = 0,
@@ -165,6 +172,30 @@ class ServerTransactions(DatabaseTransactions) :
 				ConfigData().load_guild(guild_id)
 
 			return True
+
+	def set_premium_bulk(self, premium_by_guild: dict[int, datetime.datetime]) -> list[int] :
+		"""
+		Writes the dashboard's premium expiry dates in one session and returns the guilds that changed.
+
+		Rows whose expiry already matches are left alone, so the hourly sync doesn't touch updated_at
+		on every premium server. No config reload either: premium lives in AccessControl, not in the
+		config cache, so callers refresh that once afterwards. Guilds the bot doesn't know are skipped.
+		"""
+		if not premium_by_guild :
+			return []
+		changed = []
+		with self.createsession() as session :
+			guilds = session.scalars(Select(Servers).where(Servers.guild.in_(premium_by_guild.keys()))).all()
+			for guild in guilds :
+				new_expiry = as_utc(premium_by_guild[guild.guild])
+				if guild.premium is not None and as_utc(guild.premium) == new_expiry :
+					continue
+				guild.premium = new_expiry
+				guild.updated_at = datetime.datetime.now()
+				changed.append(guild.guild)
+			if changed :
+				self.commit(session)
+		return changed
 
 	def delete(self, guild_id: int) :
 		with self.createsession() as session :
