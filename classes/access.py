@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from datetime import UTC, datetime
@@ -8,7 +9,7 @@ from discord import app_commands
 from classes.jsonmaker import Configer
 # from classes.databaseController import StaffDbTransactions
 from classes.singleton import Singleton
-from databases.transactions.ServerTransactions import ServerTransactions
+from databases.transactions.ServerTransactions import ServerTransactions, as_utc
 
 
 class AccessControl(metaclass=Singleton) :
@@ -16,7 +17,9 @@ class AccessControl(metaclass=Singleton) :
 
 	}
 
-	premium_guilds: list[int] = []
+	# Guild id -> premium expiry (UTC). Expiry is checked on every lookup, so premium ends on time
+	# instead of at the next reload.
+	_premium_until: dict[int, datetime] = {}
 
 	def __init__(self) :
 		self.add_staff_to_dict()
@@ -38,12 +41,24 @@ class AccessControl(metaclass=Singleton) :
 			self.staff[role] = [staff.uid]
 		logging.info("Staff information has been reloaded:")
 
+	@property
+	def premium_guilds(self) -> list[int] :
+		now = datetime.now(tz=UTC)
+		return [guild_id for guild_id, until in self._premium_until.items() if until > now]
+
 	def add_premium_guilds_to_list(self):
-		self.premium_guilds = []
-		guilds = ServerTransactions().get_all(id_only=False)
-		for guild in guilds :
-			if guild.premium is not None and datetime.now(tz=UTC) < guild.premium.replace(tzinfo=UTC) :
-				self.premium_guilds.append(guild.guild)
+		now = datetime.now(tz=UTC)
+		premium_until = {}
+		for guild in ServerTransactions().get_all(id_only=False) :
+			if guild.premium is None :
+				continue
+			# astimezone, not replace: the column is timezone-aware, and relabelling a non-UTC
+			# value as UTC shifted the expiry by the database session's offset.
+			until = as_utc(guild.premium)
+			if until > now :
+				premium_until[guild.guild] = until
+		# Swapped in one go so a lookup never sees a half-built cache.
+		self._premium_until = premium_until
 		logging.info("Premium guilds have been reloaded")
 
 	def access_owner(self, user_id: int) -> bool :
@@ -88,4 +103,17 @@ class AccessControl(metaclass=Singleton) :
 	def is_premium(self, guild_id: int):
 		if os.getenv('DEBUG') == "true":
 			logging.info(f"[DEBUG]: {guild_id} checking for premium status in list: {self.premium_guilds}")
-		return guild_id in self.premium_guilds
+		until = self._premium_until.get(guild_id)
+		return until is not None and until > datetime.now(tz=UTC)
+
+
+async def apply_premium_dates(premium_by_guild: dict[int, datetime]) -> list[int] :
+	"""
+	Stores the dashboard's premium dates and refreshes the premium cache when any changed, so a new
+	subscriber gets premium straight away instead of at the next 10-minute config reload.
+	Used by both the dashboard's push (PUT /premium/update) and the bot's hourly pull.
+	"""
+	changed = await asyncio.to_thread(ServerTransactions().set_premium_bulk, premium_by_guild)
+	if changed :
+		await asyncio.to_thread(AccessControl().add_premium_guilds_to_list)
+	return changed

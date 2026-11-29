@@ -19,6 +19,7 @@
 ### Changed
 - **Setup picks the verification mode.** `/config setup` **manual** (and the onboarding *Manual Setup* button) now starts by asking for **Website** (recommended) or **Basic** verification; Skip keeps the current method. **Auto** setup, from Discord or the dashboard, always sets **Website** verification, also when the server had picked another method.
 - **Website verification is free.** It no longer needs premium, and it stays the default for new servers.
+- **Premium applies straight away.** A purchase on the dashboard now unlocks premium right after the dashboard sends it, instead of at the next 10-minute reload, and premium ends at its exact expiry. A refund or an immediate cancellation ends premium too. Both the dashboard's push (`PUT /premium/update`) and the hourly pull write all premium dates in one go and only touch servers whose date changed (`ServerTransactions.set_premium_bulk`).
 - **ID images are deleted after 7 days.** An hourly task now deletes ID images that are older than 7 days and closes their staff review, so an ID that was never reviewed no longer stays in the member's DMs.
 - **Docs generator** also skips commands behind DevTools' `@check_access()` developer check (such as `/dev stats_report`), not only `@commands.is_owner()` ones.
 - **Internal:** a weekly developer stats report posts on Sundays (`/dev stats_report` posts it on demand), and the RMRbot approvals and advertisements tables moved into this repo's migrations.
