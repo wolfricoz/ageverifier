@@ -184,6 +184,10 @@ class PermissionNotice :
 		Ephemeral responses render embeds whatever the channel's permissions are. Never raises."""
 		try :
 			embed = cls.build_embed(interaction.guild, channel=channel, missing=missing, purpose=purpose)
+			if interaction.response.is_done() :
+				# Deferred (as /config setup is): send_response would post this in the channel for everyone.
+				await interaction.followup.send(embed=embed, view=cls._links_view(), ephemeral=True)
+				return
 			await send_response(interaction, " ", embed=embed, view=cls._links_view(), ephemeral=True)
 		except Exception as e :
 			logging.error(f"Failed to respond with a permission notice in {getattr(interaction.guild, 'id', '?')}: {e}", exc_info=True)

@@ -4,17 +4,19 @@ import datetime
 import json
 import logging
 import os
+import traceback
 
 import discord
 from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext import commands
+from discord_py_utilities.exceptions import NoPermissionException
 from discord_py_utilities.messages import send_message, send_response
 from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.access import AccessControl
 from classes.config.utils import ConfigUtils
-from classes.configsetup import ConfigSetup, setup_response
+from classes.configsetup import ConfigSetup, defer_quietly, setup_response
 from classes.membernotes import EMBED_FIELD_LIMIT
 from classes.support.queue import Queue
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
@@ -72,21 +74,43 @@ class Config(commands.GroupCog, name="config",
         - You'll need the `Manage Server` permission to use this command.
         - The bot needs `Send Messages`, `Embed Links`, and `View Channel` permissions in the channel where you run this command.
         """
+		# Setup must never end in "Command failed": anything unexpected is reported to Sentry and the
+		# DEV channel here, and the user is told how to carry on instead.
+		try :
+			# Before anything else talks to Discord: the interaction has to be answered within 3 seconds,
+			# and a channel message sent first was enough to miss that (AGEVERIFIER-G6).
+			await defer_quietly(interaction)
+			await self.run_setup(interaction, setup_type.value.lower())
+		except Exception as error :
+			await self.setup_failed(interaction, error)
+		return None
+
+	async def run_setup(self, interaction: discord.Interaction, setup_type: str) :
+		if interaction.guild is None :
+			return await setup_response(interaction, "Setup can only be run in a server.", ephemeral=True)
+		dashboard_url = os.getenv("DASHBOARD_URL")
+		if setup_type == 'dashboard' :
+			return await setup_response(interaction, f"You can access the dashboard here: {dashboard_url}", ephemeral=True)
 		if check_missing_channel_permissions(interaction.channel, ['send_messages', 'embed_links', 'view_channel']) :
-			return await send_response(interaction,
-			                           "I do not have permission to send messages or embed links in this channel. Please fix this and try again.",
-			                           ephemeral=True)
-		await send_message(interaction.channel,
-		                   "For more information about setting up the bot, visit our [Documentation](<https://wolfricoz.github.io/ageverifier/commands/Config.html>)")
-		logging.info(f"{interaction.guild.name} started {setup_type.value}")
+			return await setup_response(interaction,
+			                            "I do not have permission to send messages or embed links in this channel. "
+			                            f"Please fix this and try again, or set the bot up on the dashboard: {dashboard_url}",
+			                            ephemeral=True)
+		try :
+			await send_message(interaction.channel,
+			                   "For more information about setting up the bot, visit our [Documentation](<https://wolfricoz.github.io/ageverifier/commands/Config.html>)")
+		except Exception as e :
+			# Only a pointer to the docs; setup itself can still go ahead.
+			logging.info(f"Could not post the setup docs link in {interaction.guild.id}: {e}")
+		logging.info(f"{interaction.guild.name} started {setup_type}")
 		status: bool = True
 		setup = ConfigSetup()
-		match setup_type.value.lower() :
-			case 'dashboard' :
-				return await send_response(interaction, f"You can access the dashboard here: {os.getenv("dashboard_url")}")
+		match setup_type :
 			case 'manual' :
-				await send_message(interaction.channel,
-				                   f"You can access the dashboard here for easier setup! {os.getenv("DASHBOARD_URL")}")
+				try :
+					await send_message(interaction.channel, f"You can access the dashboard here for easier setup! {dashboard_url}")
+				except Exception as e :
+					logging.info(f"Could not post the dashboard link in {interaction.guild.id}: {e}")
 				status = await setup.manual(self.bot, interaction, self.channelchoices, self.rolechoices,
 				                            self.messagechoices)
 			case 'auto' :
@@ -95,10 +119,48 @@ class Config(commands.GroupCog, name="config",
 		if not status :
 			# Cancelled or timed out; the setup flow has already told the user.
 			return None
-		done = setup.done_message(interaction.guild, setup_type.value.lower())
+		done = setup.done_message(interaction.guild, setup_type)
 		await setup_response(interaction, done, ephemeral=True)
 		await setup.check_channel_permissions(interaction.guild)
 		return None
+
+	async def setup_failed(self, interaction: discord.Interaction, error: Exception) :
+		"""Tells the user setup stopped and how to carry on, and reports real bugs. Never raises."""
+		try :
+			dashboard_url = os.getenv("DASHBOARD_URL")
+			if isinstance(error, (discord.Forbidden, NoPermissionException)) :
+				# A server permission problem, not a bot bug: no Sentry, just tell staff what to fix.
+				logging.info(f"Setup stopped on missing permissions in {interaction.guild_id}: {error}")
+				text = ("Setup stopped because I'm missing a permission I need (for example to post in this channel, "
+				        "or to create channels and roles). Everything you set so far is saved. "
+				        f"Fix my permissions and run `/config setup` again, or finish on the dashboard: {dashboard_url}")
+				return await setup_response(interaction, text, ephemeral=True)
+			event_id = self.report_setup_error(interaction, error)
+			text = ("Setup ran into a problem and stopped. Everything you set so far is saved, and the developer has been notified. "
+			        f"Run `/config setup` again to carry on, or finish on the dashboard: {dashboard_url}")
+			if event_id :
+				text += f"\n-# ref: `{event_id}`"
+			await setup_response(interaction, text, ephemeral=True)
+		except Exception as e :
+			logging.error(f"Could not report a setup failure in {interaction.guild_id}: {e}", exc_info=True)
+		return None
+
+	def report_setup_error(self, interaction: discord.Interaction, error: Exception) -> str | None :
+		"""Reports through the error handler's own Sentry and DEV channel route, so a caught setup
+		error shows up exactly like an uncaught one. Returns the Sentry event id."""
+		logs = self.bot.get_cog("Logging")
+		guild = interaction.guild
+		if logs is None :
+			logging.error(f"Setup failed in {interaction.guild_id}: {error}", exc_info=error)
+			return None
+		arguments = logs._format_options(interaction)
+		event_id = logs._capture(error, guild=guild, user=interaction.user, command_name="setup", arguments=arguments)
+		guild_label = f"{guild.name} {guild.id}" if guild else f"DM {interaction.user.id}"
+		tb = "".join(traceback.format_exception(error))
+		logging.warning(f"\n{guild_label} setup with arguments {arguments}: {tb}")
+		Queue().add(logs._notify_dev(f"{guild_label}: {interaction.user}: setup with arguments {arguments} (handled)",
+		                             event_id, tb), 0)
+		return event_id
 
 	@app_commands.command(description="Triggers a check to ensure the bot has all the necessary permissions.")
 	@app_commands.checks.has_permissions(manage_guild=True)
