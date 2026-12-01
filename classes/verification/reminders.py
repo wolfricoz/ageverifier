@@ -8,10 +8,11 @@ from discord.ext import commands
 from classes.access import AccessControl
 from classes.helpers import fetch_member
 from classes.support.queue import Queue
+from classes.templating import dm_footer, fit, member_context, render, stored_message
 from databases.current import WebsiteData
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.WebsiteDataTransactions import WebsiteDataTransactions
-from resources.data.config_variables import MAX_VERIFICATION_REMINDER_MINUTES, VERIFICATION_KEY, \
+from resources.data.config_variables import DISCORD_MESSAGE_LIMIT, MAX_VERIFICATION_REMINDER_MINUTES, VERIFICATION_KEY, \
 	VERIFICATION_REMINDER_KEY, VerificationMethods
 from views.buttons.websitebutton import WebsiteButton
 
@@ -41,10 +42,10 @@ def still_in_lobby(member: discord.Member) -> bool :
 
 async def send_reminder(member: discord.Member, url: str) :
 	try :
-		await member.send(
-			f"You opened the age verification page for **{member.guild.name}** but didn't finish. "
-			f"Your verification link is still valid, use the button below to pick up where you left off.",
-			view=WebsiteButton(url))
+		footer = dm_footer(member.guild)
+		text = render(stored_message(member.guild.id, "verification_reminder_message"),
+		              member_context(member, member.guild, dm=True))
+		await member.send(fit(text, DISCORD_MESSAGE_LIMIT - len(footer)) + footer, view=WebsiteButton(url))
 	except (discord.Forbidden, discord.HTTPException) as e :
 		logging.info(f"Unable to send the verification reminder to {member.id} in {member.guild.id}: {e}")
 

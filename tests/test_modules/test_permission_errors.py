@@ -161,6 +161,8 @@ class TestJoinHelpers(unittest.TestCase) :
 		with patch.object(helpers, "ConfigData", return_value=config), \
 				patch.object(helpers, "JoinHistoryTransactions"), \
 				patch.object(helpers, "add_join_roles", AsyncMock()), \
+				patch.object(helpers, "get_destination", return_value="CHANNEL"), \
+				patch.object(helpers, "stored_message", return_value="Welcome {user}!"), \
 				patch.object(helpers, "check_missing_channel_permissions", return_value=["embed_links"]), \
 				patch.object(helpers, "send_message", send), \
 				patch.object(helpers.PermissionNotice, "notify", notify) :

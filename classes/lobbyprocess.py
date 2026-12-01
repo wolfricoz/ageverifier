@@ -11,8 +11,10 @@ from discord_py_utilities.permissions import find_first_accessible_text_channel
 
 from classes.AgeCalculations import AgeCalculations
 from classes.ageroles import change_age_roles
+from classes.messagedestination import send_dm, sends_to_channel, sends_to_dm
 from classes.permissions_notice import PermissionNotice
 from classes.support.queue import Queue
+from classes.templating import dm_footer, fit, member_context, render, stored_message
 from classes.whitelist import check_whitelist
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.enums.loggedmessagetype import LoggedMessageType
@@ -22,6 +24,7 @@ from databases.transactions.ConfigTransactions import ConfigTransactions
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
 from databases.transactions.LoggedMessageTransactions import LoggedMessageTransactions
 from databases.transactions.UserTransactions import UserTransactions
+from resources.data.config_variables import DISCORD_MESSAGE_LIMIT
 
 
 class LobbyProcess :
@@ -192,23 +195,21 @@ class LobbyProcess :
 	@staticmethod
 	async def welcome(user: discord.Member, guild: discord.Guild) :
 
-		# Both destinations are independent: the channel message keeps its own toggle, and
-		# DM_VERIFICATION_COMPLETED_MESSAGE adds a copy in the user's DMs. Turning the
-		# channel toggle off while leaving the DM toggle on gives a DM-only welcome.
-		send_in_channel = ConfigData().get_toggle(guild.id, "send_verification_completed_message", "ENABLED", "ENABLED")
-		send_in_dm = ConfigData().get_toggle(guild.id, "dm_verification_completed_message")
-		if not send_in_channel and not send_in_dm :
+		# SEND_VERIFICATION_COMPLETED_MESSAGE switches the message on, and its destination
+		# (classes.messagedestination) picks the channel, the member's DMs or both.
+		if not ConfigData().get_toggle(guild.id, "send_verification_completed_message", "ENABLED", "ENABLED") :
 			return
+		template = stored_message(guild.id, "verification_completed_message")
 
-		message = ConfigData().get_key(guild.id, "verification_completed_message")
-		welcome_message = f"Welcome to {guild.name} {user.mention}! {message}"
-
-		if send_in_dm :
+		if sends_to_dm(guild.id, "verification_completed_message") :
 			# The member may have DMs closed; that is not a config problem, so it is ignored.
-			await send_message(user, welcome_message, error_mode='ignore')
+			footer = dm_footer(guild)
+			await send_dm(user, fit(render(template, member_context(user, guild, dm=True)),
+			                        DISCORD_MESSAGE_LIMIT - len(footer)) + footer)
 
-		if not send_in_channel :
+		if not sends_to_channel(guild.id, "verification_completed_message") :
 			return
+		welcome_message = fit(render(template, member_context(user, guild)))
 
 		verification_completed_channel = ConfigData().get_channel_id(guild.id, "verification_completed_channel")
 		# Unset (or stored as the string "None") means there is no channel to welcome in (AGEVERIFIER-GY).

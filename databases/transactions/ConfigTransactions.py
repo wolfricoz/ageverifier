@@ -97,16 +97,20 @@ class ConfigTransactions(DatabaseTransactions) :
 			return None
 
 
-	def config_unique_remove(self, guild_id: int, key: str) :
+	def config_unique_remove(self, guild_id: int, key: str, reload: bool = True) :
+		"""Removes a key, so the bot falls back to its default. Commands pass keys in lower case and they are
+		stored in upper case. reload=False is for ConfigData.load_guild, which is already reloading the guild."""
 		with self.createsession() as session :
 			if not ConfigTransactions().key_exists_check(guild_id, key) :
 				return False
 			exists = session.scalar(
-				Select(db.Config).where(db.Config.guild == guild_id, db.Config.key == key))
+				Select(db.Config).where(db.Config.guild == guild_id, db.Config.key == key.upper()))
 			if exists is None :
 				return False
 			session.delete(exists)
 			self.commit(session)
+			if reload :
+				self.reload_guild(guild_id)
 			return None
 
 

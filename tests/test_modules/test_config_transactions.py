@@ -101,7 +101,7 @@ class TestAgeRoleTransactions(unittest.TestCase) :
 			                                         'LEGACY_MESSAGE',
 			                                         'PICTURE_SMALL',
 			                                         'PICTURE_LARGE',
-			"DM_VERIFICATION_COMPLETED_MESSAGE", "VERIFICATION_METHOD", "VPN_FLAG_ONLY", "SEND_LEAVE_MESSAGE",
+			"VERIFICATION_METHOD", "VPN_FLAG_ONLY", "SEND_LEAVE_MESSAGE",
 			"STAFF_NOTES", "LOG_CONFIG_CHANGES", "SHOW_PREVIOUS_SERVERS", "AUTOKICK_ON_DISCREPANCY", "SURVEY",
 			"CLEANUP_MESSAGES", "KICK_ON_CLEAN", "RISK_SCORE",
 		}

@@ -3,16 +3,18 @@ import logging
 
 import discord
 
+from classes.templating import member_context, render
+
 # Discord rejects a message longer than this.
 DM_LIMIT = 2000
 
 
 def fill_placeholders(message: str, user: discord.abc.User, guild: discord.Guild) -> str :
 	"""
-	Replaces {user} and {server} in a preset message. Plain replacement rather than str.format, so
-	any other braces staff type are left alone instead of raising or reaching into objects.
+	Fills in a preset message with the placeholders every server message takes (classes.templating), {user} and
+	{server} included. Any other braces staff type are left alone instead of raising or reaching into objects.
 	"""
-	return message.replace("{user}", user.mention).replace("{server}", guild.name)
+	return render(message, member_context(user, guild, dm=True))
 
 
 def denial_message(label: str, message: str, user: discord.abc.User, guild: discord.Guild) -> str :

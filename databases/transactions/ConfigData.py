@@ -125,7 +125,7 @@ class ConfigData(metaclass=Singleton) :
 		for x in settings :
 			if x.key.upper() == "VERIFICATION_ADD_ROLE" :
 				AgeRoleTransactions().add(guild_id, x.value, "VERIFICATION_ADD_ROLE", reload=False)
-				ConfigTransactions().config_unique_remove(guild_id, x.key)
+				ConfigTransactions().config_unique_remove(guild_id, x.key, reload=False)
 				moved = True
 		if moved :
 			settings = ConfigTransactions().server_config_get(guild_id)

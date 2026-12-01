@@ -5,12 +5,14 @@ import discord
 from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
 
-import databases.exceptions.KeyNotFound
+from classes.messagedestination import get_destination, lobby_link, send_dm
 from classes.permissions_notice import PermissionNotice
+from classes.templating import dm_footer, fit, member_context, render, stored_message
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
 from databases.transactions.UserTransactions import UserTransactions
+from resources.data.config_variables import DISCORD_MESSAGE_LIMIT, MessageDestination
 from views.buttons.verifybutton import GDPR_DISCLOSURE, VerifyButton
 
 
@@ -25,6 +27,7 @@ async def welcome_user(member) :
 	warning = ""
 	lobby = ConfigData().get_key_int_or_zero(member.guild.id, "server_join_channel")
 	channel = member.guild.get_channel_or_thread(lobby)
+	lobby_channel = channel
 	if channel is None:
 		warning = "WARNING: Lobby channel not set, please configure your lobby with `/config channels`"
 		channel = find_first_accessible_text_channel(member.guild)
@@ -32,13 +35,20 @@ async def welcome_user(member) :
 	welcome_enabled = ConfigData().get_key(member.guild.id, "send_join_message", "enabled")
 	if welcome_enabled.lower() == "disabled" :
 		return
-	try :
-		lobby_welcome = ConfigData().get_key(member.guild.id, "server_join_message",
-		                                     "Lobby message not setup, please use `/config messages key:server_join_message action:set` to set it up. You can click the button below to verify!")
-	except databases.exceptions.KeyNotFound.KeyNotFound :
-		print(f"lobbywelcome not found for {member.guild.name}(id: {member.guild.id})")
-		logging.error(f"lobbywelcome not found for {member.guild.name}(id: {member.guild.id})")
-		lobby_welcome = "Lobby message not setup, please use `/config messages key:server_join_message action:set` to set it up. You can click the button below to verify!"
+	template = stored_message(member.guild.id, "server_join_message")
+	destination = get_destination(member.guild.id, "server_join_message")
+	if destination != MessageDestination.CHANNEL :
+		footer = dm_footer(member.guild)
+		if lobby_channel is not None :
+			footer += "\n-# Verification starts in the lobby: use the button below to go there."
+		dm_text = fit(render(template, member_context(member, member.guild, dm=True)),
+		              DISCORD_MESSAGE_LIMIT - len(footer)) + footer
+		delivered = await send_dm(member, dm_text, view=lobby_link(lobby_channel))
+		if delivered and destination == MessageDestination.DM :
+			return
+		if not delivered :
+			# Closed DMs: post in the lobby as usual, or the member never sees how to verify.
+			logging.info(f"Could not DM the join message to {member.id} in {member.guild.id}, posting it in the lobby")
 	if channel is None :
 		channel = find_first_accessible_text_channel(member.guild)
 		if channel is None :
@@ -52,10 +62,10 @@ async def welcome_user(member) :
 		await PermissionNotice.notify(member.guild, channel=channel, missing=missing,
 		                              purpose="post the welcome message and verify button in the lobby")
 		return
-	await send_message(channel,
-	                   f"Welcome {member.mention}! {lobby_welcome}\n{warning}"
-	                   f"\n{GDPR_DISCLOSURE}",
-	                   view=VerifyButton(member.guild.id), error_mode="ignore")
+	# The verify button would repeat on every part of a split message, so the text is trimmed to fit one.
+	suffix = f"\n{warning}\n{GDPR_DISCLOSURE}"
+	text = fit(render(template, member_context(member, member.guild)), DISCORD_MESSAGE_LIMIT - len(suffix)) + suffix
+	await send_message(channel, text, view=VerifyButton(member.guild.id), error_mode="ignore")
 
 
 async def add_join_roles(member) -> bool:

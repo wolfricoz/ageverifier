@@ -22,7 +22,7 @@ The dashboard gives you full **setup and configuration editing** in one place:
 - **Channels** — assign your lobby, approval, and log channels from dropdowns.
 - **Roles & age roles** — choose which roles are added or removed on verification, and set age ranges for age roles.
 - **Toggles** — turn features like Automatic Verification, Autokick, and the welcome messages on or off.
-- **Messages** — write and preview your welcome, join, and leave messages.
+- **Messages** — write every message the bot sends, with placeholders and a live preview, switch each one on or off, and choose whether it goes to its channel, the member's DMs, or both.
 - **Approval options** — decide what information appears on the approval cards your staff see.
 
 Because you can see all your settings laid out at once, the dashboard makes it much easier to understand how the pieces
