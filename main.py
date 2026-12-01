@@ -22,6 +22,7 @@ from classes import whitelist
 from classes.access import AccessControl
 from classes.blacklist import blacklist_check
 from classes.devguild import sync_dev_guild
+from classes.devroom import get_dev_channel, notify_dev
 from classes.dashboard.Servers import Servers as DashServers
 from classes.jsonmaker import Configer
 from classes.onboarding import Onboarding
@@ -177,13 +178,12 @@ async def on_ready() :
 	# Queue().add(ConfigData().load_all_guilds(), 2)
 	AccessControl().reload()
 	logging.info("Bot starting up")
-	devroom = bot.get_channel(bot.DEV)
 	# CREATES A COUNTER TO KEEP TRACK OF HOW MANY GUILDS / SERVERS THE BOT IS CONNECTED TO.
 	whitelist.create_whitelist(bot.guilds)
 	await Configer.create_bot_config()
 	Queue().add(bot.tree.sync(), 2)
 	Queue().add(sync_dev_guild(bot), 2)
-	Queue().add(devroom.send(f"AgeVerifier is in {len(bot.guilds)} guilds. Ageverifier {VERSION}"), 2)
+	Queue().add(notify_dev(bot, f"AgeVerifier is in {len(bot.guilds)} guilds. Ageverifier {VERSION}"), 2)
 	logging.info(f"Commands synced, start up done! Connected to {len(bot.guilds)} guilds and {bot.shard_count} shards.")
 	logging.info("Loaded routers: " + ", ".join(routers))
 
@@ -194,12 +194,12 @@ async def on_ready() :
 @bot.event
 async def on_guild_join(guild) :
 	# adds user to database
-	devroom = bot.get_channel(bot.DEV)
-	await devroom.send(f"Ageverifier is now in {len(bot.guilds)}! It just joined:"
-	                   f"\nGuild: `{guild}({guild.id})`"
-	                   f"\nOwner: `{guild.owner}({guild.owner_id})`"
-	                   f"\nMember count: {guild.member_count}"
-	                   f"\n\nThank you for choosing Ageverifier to keep your server safe.")
+	devroom = await get_dev_channel(bot)
+	await notify_dev(bot, f"Ageverifier is now in {len(bot.guilds)}! It just joined:"
+	                      f"\nGuild: `{guild}({guild.id})`"
+	                      f"\nOwner: `{guild.owner}({guild.owner_id})`"
+	                      f"\nMember count: {guild.member_count}"
+	                      f"\n\nThank you for choosing Ageverifier to keep your server safe.")
 	if await blacklist_check(guild, devroom) :
 		await guild.owner.send("This server is blacklisted. If this is a mistake then please contact the developer.")
 		return
@@ -242,10 +242,11 @@ async def on_guild_join(guild) :
 
 @bot.event
 async def on_guild_remove(guild) :
-	devroom = bot.get_channel(bot.DEV)
-	await devroom.send(f"Left `{guild.name}({guild.id})`")
 	# Waits for the log buffer to flush before reading it, so it runs apart from this event.
+	# Scheduled first: the DEV notice used to crash before it got here (AGEVERIFIER-K1).
 	bot.loop.create_task(quickleaves.capture(guild))
+	# An unavailable guild has no name.
+	await notify_dev(bot, f"Left `{guild.name or 'unknown server'}({guild.id})`")
 
 
 # cogloader
