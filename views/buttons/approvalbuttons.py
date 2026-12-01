@@ -28,6 +28,24 @@ from views.modals.inputmodal import send_modal
 from views.select.denialreasonselect import DenialReasonView
 
 
+def approval_ping(role_ids) -> str :
+	"""The text that pings every APPROVAL_PING_ROLE on a new approval, or "" when none is set.
+	The key is a list key, but a raw id (str or int) from an older cache is accepted too."""
+	if role_ids is None :
+		return ""
+	if not isinstance(role_ids, list) :
+		role_ids = [role_ids]
+	mentions = []
+	for role_id in role_ids :
+		try :
+			mentions.append(f"<@&{int(role_id)}>")
+		except (TypeError, ValueError) :
+			logging.warning(f"Skipping non-numeric approval ping role {role_id!r}")
+	if not mentions :
+		return ""
+	return f"{' '.join(mentions)} a new verification has been submitted"
+
+
 class ApprovalButtons(discord.ui.View) :
 	def __init__(self, age: int = None, dob: str = None, user: discord.Member = None, reverify=False, alts=None, risk=None) :
 		self.age = age
@@ -56,7 +74,7 @@ class ApprovalButtons(discord.ui.View) :
 
 		# loading the config, since some settings are used multiple times we do it here to prevent the same call being made multiple times
 
-		approval_ping_role: int | None = ConfigData().get_key_or_none(guild.id, "approval_ping_role")
+		approval_ping_roles = ConfigData().get_key_or_none(guild.id, "approval_ping_role")
 		legacy_message: bool = ConfigData().get_toggle(guild.id, "legacy_message", default="DISABLED")
 		show_previous_servers: bool = ConfigData().get_toggle(guild.id, "show_previous_servers",
 		                                                      default="ENABLED")
@@ -106,10 +124,7 @@ class ApprovalButtons(discord.ui.View) :
 			                     "DISABLED")).upper() == "ENABLED" else "You can modify this embed with `/config approval_toggles`",
 		                      color=discord.Color.green())
 
-		# create the ping if set
-		ping = ""
-		if approval_ping_role is not None :
-			ping = f"<@&{approval_ping_role}> a new verification has been submitted"
+		ping = approval_ping(approval_ping_roles)
 
 		embed.set_footer(text=footer)
 		try :
