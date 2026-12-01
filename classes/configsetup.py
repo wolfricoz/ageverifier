@@ -3,8 +3,8 @@ import logging
 
 import discord
 from discord.utils import get
-from discord_py_utilities.exceptions import NoPermissionException
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.exceptions import NoChannelException, NoPermissionException
+from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_channel_permissions, check_missing_guild_permissions, \
 	find_first_accessible_text_channel
 
@@ -40,24 +40,44 @@ async def delete_quietly(msg: discord.Message) -> None :
 		pass
 
 
+async def defer_quietly(interaction: discord.Interaction) -> bool :
+	"""Acknowledges a setup interaction so Discord doesn't drop it after its 3-second deadline.
+	Returns False when Discord already dropped it (Unknown interaction, AGEVERIFIER-G6); setup
+	then carries on and setup_response answers in the channel instead. Never raises."""
+	if interaction.response.is_done() :
+		return True
+	try :
+		await interaction.response.defer(ephemeral=True, thinking=True)
+		return True
+	except discord.HTTPException as e :
+		logging.info(f"Setup interaction in {interaction.guild_id} could not be deferred: {e}")
+		return False
+
+
 async def setup_response(interaction: discord.Interaction, text: str, ephemeral: bool = False) :
-	"""Answers the user who ran setup. Setup waits up to 30 minutes per step, but the interaction token
-	expires after 15; past that, Discord rejects the followup (Invalid Webhook Token, AGEVERIFIER-JM),
-	so the answer goes to the channel instead."""
-	if interaction.is_expired() :
-		if interaction.guild is None or interaction.guild.me is None :
-			# Removed from the server mid-setup: there is nobody left to tell (AGEVERIFIER-JT).
-			logging.info(f"Setup ended after the bot left guild {interaction.guild_id}")
-			return None
+	"""Answers the user who ran setup, and never raises. Setup waits up to 30 minutes per step, but the
+	interaction token expires after 15 (Invalid Webhook Token, AGEVERIFIER-JM) and can be dead from the
+	start when the defer missed Discord's deadline (AGEVERIFIER-G6); then the answer goes to the channel."""
+	if not interaction.is_expired() :
 		try :
-			return await send_message(interaction.channel, f"{interaction.user.mention} {text}")
-		except (discord.HTTPException, NoPermissionException) :
-			logging.info(f"Could not post the setup reply in {interaction.guild.name}")
-			return None
-	if ephemeral and interaction.response.is_done() :
-		# send_response would post this in the channel for everyone.
-		return await interaction.followup.send(text, ephemeral=True)
-	return await send_response(interaction, text, ephemeral=ephemeral)
+			if interaction.response.is_done() :
+				# After the defer only the followup reaches the user; send_response would post in the channel.
+				return await interaction.followup.send(text, ephemeral=ephemeral)
+			return await interaction.response.send_message(text, ephemeral=ephemeral)
+		except discord.HTTPException as e :
+			logging.info(f"Setup reply via the interaction failed in {interaction.guild_id}, using the channel: {e}")
+		except Exception as e :
+			logging.error(f"Setup reply via the interaction crashed in {interaction.guild_id}, using the channel: {e}",
+			              exc_info=True)
+	if interaction.guild is None or interaction.guild.me is None :
+		# Removed from the server mid-setup: there is nobody left to tell (AGEVERIFIER-JT).
+		logging.info(f"Setup ended after the bot left guild {interaction.guild_id}")
+		return None
+	try :
+		return await send_message(interaction.channel, f"{interaction.user.mention} {text}")
+	except Exception as e :
+		logging.info(f"Could not post the setup reply in {interaction.guild.name}: {e}")
+		return None
 
 
 class ConfigSetup :
@@ -92,7 +112,8 @@ class ConfigSetup :
 	async def manual(self, bot, interaction: discord.Interaction, channelchoices: dict, rolechoices: dict,
 	                 messagechoices: dict) :
 		logging.info("Manual setup started")
-		await interaction.response.defer(ephemeral=True)
+		# /config setup defers first thing; this only matters when manual() is called on its own.
+		await defer_quietly(interaction)
 		if await self.choose_verification_method(interaction) is False :
 			return False
 		for channelkey, channelvalue in channelchoices.items() :
@@ -121,12 +142,13 @@ class ConfigSetup :
 				await setup_response(interaction, "Setup has been cancelled")
 				return False
 			if result.content.lower() == "next" :
-				await result.delete()
+				# Staff sometimes delete their own answer first (AGEVERIFIER-FW).
+				await delete_quietly(result)
 				await delete_quietly(msg)
 				continue
 			self.changes[messagekey] = result.content
 			ConfigTransactions().config_unique_add(interaction.guild.id, messagekey, result.content, overwrite=True)
-			await result.delete()
+			await delete_quietly(result)
 			await delete_quietly(msg)
 		Queue().add(ConfigUtils.log_change(interaction.guild, self.changes, user_name=interaction.user.name), 1)
 		return True
@@ -140,7 +162,8 @@ class ConfigSetup :
 			return False
 		confirmation = confirmAction()
 		await confirmation.send_message(interaction,
-		                                "Are you sure you want to automatically setup the configuration for this server? You may see new channels and roles created and some configuration still needs to be done manually. Verification will be set to **Website** verification.")
+		                                "Are you sure you want to automatically setup the configuration for this server? You may see new channels and roles created and some configuration still needs to be done manually. Verification will be set to **Website** verification.",
+		                                ephemeral=True)
 		await confirmation.wait()
 
 		if not confirmation.confirmed :
@@ -433,23 +456,43 @@ class ConfigSetup :
 		return channel
 
 	async def check_channel_permissions(self, guild: discord.Guild) :
-		channel = self.permission_report_channel(guild)
-		if channel is None :
-			return
-		embed = await self.create_permission_channels_embed(guild)
+		"""Posts the permission check. Runs at the end of setup, so it never raises: a report that
+		can't be delivered must not turn a finished setup into a failed command."""
 		try :
-			await send_message(channel, "-# Make sure ageverifier has the right permissions to operate", embed=embed)
-		except (discord.Forbidden, NoPermissionException) :
-			channel = find_first_accessible_text_channel(guild)
-			await send_message(channel, "-# Make sure ageverifier has the right permissions to operate", embed=embed)
-		embed = await self.create_permission_roles_embed(guild)
-		try :
-			await send_message(channel, "-# Make sure ageverifier has the right permissions to assign roles", embed=embed)
-		except (discord.Forbidden, NoPermissionException) :
-			channel = find_first_accessible_text_channel(guild)
-			await send_message(channel, "-# Make sure ageverifier has the right permissions to assign roles", embed=embed)
-
+			channel = self.permission_report_channel(guild)
+			if channel is None :
+				return None
+			reports = [
+				("-# Make sure ageverifier has the right permissions to operate", self.create_permission_channels_embed),
+				("-# Make sure ageverifier has the right permissions to assign roles", self.create_permission_roles_embed),
+			]
+			for text, build in reports :
+				embed = await build(guild)
+				channel = await self.post_report(guild, channel, text, embed)
+				if channel is None :
+					return None
+		except Exception as e :
+			logging.error(f"Permission check failed in {getattr(guild, 'id', '?')}: {e}", exc_info=True)
 		return None
+
+	@staticmethod
+	async def post_report(guild: discord.Guild, channel, text: str, embed: discord.Embed) :
+		"""Posts one permission report, falling back to any channel the bot can post in.
+		Returns where it landed, or None when there is nowhere left to post."""
+		try :
+			await send_message(channel, text, embed=embed)
+			return channel
+		except (discord.HTTPException, NoPermissionException, NoChannelException) :
+			fallback = find_first_accessible_text_channel(guild)
+		if fallback is None or fallback == channel :
+			logging.info(f"Nowhere to post the permission check in {guild.id}")
+			return None
+		try :
+			await send_message(fallback, text, embed=embed)
+			return fallback
+		except (discord.HTTPException, NoPermissionException, NoChannelException) :
+			logging.info(f"Could not post the permission check in {guild.id}")
+			return None
 
 	# Shown under the embeds and on the dashboard, so both tell staff the same thing.
 	# Only the steps for the problems the check found are shown, so an unset channel isn't sent to the permission settings.
