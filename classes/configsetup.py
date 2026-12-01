@@ -627,8 +627,8 @@ class ConfigSetup :
 		for role_id in data :
 			entry = {"id" : str(role_id), "name" : None, "status" : "ok"}
 			try :
-				# Single-role keys such as approval_ping_role are cached as the raw
-				# database string, and get_role only matches int keys.
+				# Keys outside ConfigData.LIST_KEYS are cached as the raw database
+				# string, and get_role only matches int keys.
 				role = guild.get_role(int(role_id))
 				if role is None :
 					raise ValueError("Role is None")
