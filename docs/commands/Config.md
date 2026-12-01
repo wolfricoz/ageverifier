@@ -58,6 +58,22 @@ When you choose to 'set' a message, a pop-up will appear for you to enter your n
 
 Some of these are premium only, such as `verification_button_label`, which changes the text on the verification button itself.
 
+Every message can use these placeholders: `{user}` (the member's mention), `{user_name}`, `{user_id}`, `{server}`, `{member_count}`, `{lobby}` and `{min_age}`. `id_note_code` also takes `{server_word}` (the first word of the server name) and `{year}`. Messages can be up to 1500 characters.
+
+**Permissions:**
+- You'll need the `Manage Server` permission to use this command.
+
+---
+
+### `message_destination`
+
+**Usage:** `/config message_destination <message> <destination>`
+
+> Choose whether the join, verification completed or leave message is posted in its channel (the default), sent to the member's DMs, or both.
+- `server_join_message`: the DM links to your lobby, because the verify button doesn't work in DMs. With DMs only, post a verify button in the lobby with `/lobby button`; members with closed DMs get the message in the lobby as usual.
+- `verification_completed_message`: members with closed DMs don't get the DM.
+- `server_leave_message`: the member who left gets the DM if they still share a server with Ageverifier. Your leave log keeps recording leaves.
+
 **Permissions:**
 - You'll need the `Manage Server` permission to use this command.
 

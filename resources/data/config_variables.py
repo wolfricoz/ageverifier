@@ -41,12 +41,80 @@ RISK_ACCOUNT_AGE_POINTS = ((7, 25), (30, 15), (90, 5))
 # Lowest score for each band, highest band first.
 RISK_BANDS = ((60, "High", "🔴"), (30, "Medium", "🟡"), (0, "Low", "🟢"))
 
+# Placeholders every editable message can use, filled in by classes.templating. Anything else in braces is left as typed.
+MESSAGE_PLACEHOLDERS = {
+	"user"         : "The member, as a mention",
+	"user_name"    : "The member's username",
+	"user_id"      : "The member's Discord id",
+	"server"       : "The server's name",
+	"member_count" : "How many members the server has",
+	"lobby"        : "The lobby channel",
+	"min_age"      : "The server's minimum age",
+}
+# Extra placeholders for id_note_code only.
+ID_NOTE_PLACEHOLDERS = {
+	"server_word" : "The first word of the server's name",
+	"year"        : "The current year",
+}
+
 messagechoices = {
-	"verification_completed_message" : 'This is the welcome message that will be posted in the verification_completed_channel channel This starts with: `Welcome to {server name} {user}! This is where the message goes`',
-	"server_join_message"            : 'This is the welcome message that will be posted in the lobby channel, and be the first message new users see. This starts with: `Welcome {user}! This is where the message goes`',
-	"server_leave_message" : "This is the message that will be sent when a user leaves the server.",
-	"verification_button_label" : f'💎 Premium: The text on the verification button itself (max 80 characters). '
-	# "idmessage"    : 'This message will be sent to the user when using the id request method along with the default.',
+	"verification_completed_message" : "The welcome message members get once they are verified, in the verification_completed_channel or by DM. Default: `Welcome to {server} {user}!`",
+	"server_join_message"            : "The first message new members see, in the lobby or by DM, with the verify button. Default: `Welcome {user}!`",
+	"server_leave_message"           : "The message sent when a member leaves: in the leave log after `name (id) has left!`, or to the member by DM.",
+	"verification_button_label"      : "💎 Premium: The text on the verification button itself (max 80 characters).",
+	"id_verification_message"        : "Your own instructions, added to the ID verification message members get by DM when they are asked to ID.",
+	"website_verification_message"   : "The reply members get when they press the verify button and your server uses website verification.",
+	"verification_reminder_message"  : "The DM 💎 premium servers send members who left the website verification unfinished (/config verification_reminder).",
+	"id_note_code"                   : "The code members write on the note next to their ID. Default: `{server_word}{year}`.",
+}
+
+# The longest message text a server can set. Discord caps a message at 2000 characters, and the bot adds its own
+# lines (the privacy notice under the verify button, the "Sent from" line in a DM), so this leaves room for those.
+# Rendering can still grow a message ({server} alone can be 100 characters); classes.templating.fit trims it then.
+MAX_MESSAGE_LENGTH = 1500
+DISCORD_MESSAGE_LIMIT = 2000
+# The ID verification DM (resources.data.IDVerificationMessage) is an embed, whose description Discord caps at
+# 4096 characters. The bot's own text takes about 1400 of those, so a server's instructions get the rest with room.
+MAX_ID_INSTRUCTIONS_LENGTH = 1500
+MAX_ID_NOTE_CODE_LENGTH = 50
+# Modal length limit per message key; anything not listed gets MAX_MESSAGE_LENGTH.
+MESSAGE_LENGTH_LIMITS = {
+	"verification_button_label" : 80,
+	"id_verification_message"   : MAX_ID_INSTRUCTIONS_LENGTH,
+	"id_note_code"              : MAX_ID_NOTE_CODE_LENGTH,
+}
+
+# What the bot sends when a server never set the message. Join and verification completed used to put a fixed
+# "Welcome …!" in front of the stored text; migration a7c3e9f1d2b4 moved it into the stored text instead.
+DEFAULT_MESSAGES = {
+	"server_join_message"            : "Welcome {user}! Lobby message not setup, please use `/config messages key:server_join_message action:set` to set it up. You can click the button below to verify!",
+	"verification_completed_message" : "Welcome to {server} {user}!",
+	"server_leave_message"           : "...",
+	"website_verification_message"   : "This server uses our online verification system. Please use the button below to visit our verification page.",
+	"verification_reminder_message"  : "You opened the age verification page for **{server}** but didn't finish. Your verification link is still valid, use the button below to pick up where you left off.",
+	"id_note_code"                   : "{server_word}{year}",
+}
+# Written by setup (classes.configsetup.set_messages) for a new server.
+SETUP_MESSAGES = {
+	"server_join_message"            : "Welcome {user}! Please read the rules in the rules channel and click the verify button below to get started.",
+	"verification_completed_message" : "Welcome to {server} {user}! Be sure to get some roles in the roles channel and if you need help be sure to ask the staff!",
+	"server_leave_message"           : "Thanks for hanging out with us! 👋",
+}
+
+
+class MessageDestination(StrEnum) :
+	"""Where a server's message is sent; CHANNEL when nothing is set."""
+	CHANNEL = "CHANNEL"
+	DM = "DM"
+	BOTH = "BOTH"
+
+
+# Each message that can go to the member's DMs instead of (or as well as) its channel, and the config key that says
+# where it goes. See classes.messagedestination. Manual setup asks for these three messages.
+MESSAGE_DESTINATION_KEYS = {
+	"server_join_message"            : "SERVER_JOIN_MESSAGE_DESTINATION",
+	"verification_completed_message" : "VERIFICATION_COMPLETED_MESSAGE_DESTINATION",
+	"server_leave_message"           : "SERVER_LEAVE_MESSAGE_DESTINATION",
 }
 channelchoices = {
 	'invite_log'                     : 'This channel will be used to log invite information',
@@ -189,7 +257,7 @@ int_options = {
 	VERIFICATION_REMINDER_KEY : '💎 Premium: Message members who opened the online verification page but did not finish after this many minutes (0 disables).'
 }
 
-available_toggles = ["SEND_JOIN_MESSAGE", "SEND_VERIFICATION_COMPLETED_MESSAGE", "DM_VERIFICATION_COMPLETED_MESSAGE",
+available_toggles = ["SEND_JOIN_MESSAGE", "SEND_VERIFICATION_COMPLETED_MESSAGE",
                      "AUTOMATIC_VERIFICATION",
                      "AUTOKICK_UNDERAGED_USERS", "AUTOKICK_ON_DISCREPANCY", "AUTO_UPDATE_AGE_ROLES", "PING_OWNER_ON_FAILURE", "SURVEY",
                      "LOG_CONFIG_CHANGES", "CLEANUP_MESSAGES", "SEND_LEAVE_MESSAGE", "KICK_ON_CLEAN", "VPN_FLAG_ONLY"]

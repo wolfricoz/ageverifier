@@ -16,13 +16,15 @@ from classes.access import AccessControl
 from classes.config.utils import ConfigUtils
 from classes.configsetup import ConfigSetup, setup_response
 from classes.membernotes import EMBED_FIELD_LIMIT
+from classes.messagedestination import destination_key
 from classes.support.queue import Queue
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ConfigTransactions import ConfigTransactions
 from databases.transactions.DenialReasonTransactions import DenialReasonTransactions
-from resources.data.config_variables import MAX_BUTTON_LABEL_LENGTH, MAX_DENIAL_REASONS, \
-	MAX_VERIFICATION_REMINDER_MINUTES, PREMIUM_VERIFICATION_METHODS, REVERIFICATION_KEY, VERIFICATION_KEY, \
+from resources.data.config_variables import ID_NOTE_PLACEHOLDERS, MAX_DENIAL_REASONS, MAX_MESSAGE_LENGTH, \
+	MAX_VERIFICATION_REMINDER_MINUTES, MESSAGE_DESTINATION_KEYS, MESSAGE_LENGTH_LIMITS, MESSAGE_PLACEHOLDERS, \
+	MessageDestination, PREMIUM_VERIFICATION_METHODS, REVERIFICATION_KEY, VERIFICATION_KEY, \
 	VERIFICATION_REMINDER_KEY, VerificationMethods, available_toggles, channelchoices, config_title, \
 	lobby_approval_toggles, messagechoices, rolechoices
 from views.buttons.confirm import Confirm
@@ -124,6 +126,8 @@ class Config(commands.GroupCog, name="config",
 
         Some of these are premium only, such as `verification_button_label`, which changes the text on the verification button itself.
 
+        Every message can use these placeholders: `{user}` (the member's mention), `{user_name}`, `{user_id}`, `{server}`, `{member_count}`, `{lobby}` and `{min_age}`. `id_note_code` also takes `{server_word}` (the first word of the server name) and `{year}`. Messages can be up to 1500 characters.
+
         **Permissions:**
         - You'll need the `Manage Server` permission to use this command.
         """
@@ -136,11 +140,16 @@ class Config(commands.GroupCog, name="config",
 					                           f"`{key.value}` is a premium setting. Without premium the default is used instead. "
 					                           f"You can find out more about premium here: {os.getenv('DASHBOARD_URL')}",
 					                           ephemeral=True)
-				# Button labels have a much lower ceiling than a normal message; the modal is
-				# capped so an over-long label can never reach Discord in the first place.
-				max_length = MAX_BUTTON_LABEL_LENGTH if key.value == "verification_button_label" else 512
+				# Button labels and the note code have a much lower ceiling than a normal message; the modal
+				# is capped so an over-long value can never reach Discord in the first place.
+				max_length = MESSAGE_LENGTH_LIMITS.get(key.value, MAX_MESSAGE_LENGTH)
+				placeholder = None
+				if key.value != "verification_button_label" :
+					names = list(MESSAGE_PLACEHOLDERS) + (list(ID_NOTE_PLACEHOLDERS) if key.value == "id_note_code" else [])
+					placeholder = "You can use " + " ".join("{" + name + "}" for name in names)
 				# noinspection PyUnresolvedReferences
-				await interaction.response.send_modal(ConfigInputUnique(key=key.value, max_length=max_length))
+				await interaction.response.send_modal(ConfigInputUnique(key=key.value, max_length=max_length,
+				                                                        placeholder=placeholder))
 
 			case 'remove' :
 				await interaction.response.defer(ephemeral=True)
@@ -154,6 +163,41 @@ class Config(commands.GroupCog, name="config",
 				await interaction.followup.send(f"{key.value} has been removed from the database", ephemeral=True)
 			case _ :
 				raise NotImplementedError
+
+	@app_commands.command(description="Choose whether a message is posted in its channel, sent to the member's DMs, or both.")
+	@app_commands.choices(message=[Choice(name=x, value=x) for x in MESSAGE_DESTINATION_KEYS],
+	                      destination=[Choice(name="Channel", value=MessageDestination.CHANNEL),
+	                                   Choice(name="DMs", value=MessageDestination.DM),
+	                                   Choice(name="Both", value=MessageDestination.BOTH)])
+	@app_commands.checks.has_permissions(manage_guild=True)
+	async def message_destination(self, interaction: discord.Interaction, message: Choice[str],
+	                              destination: Choice[str]) :
+		"""
+        Choose whether the join, verification completed or leave message is posted in its channel (the default), sent to the member's DMs, or both.
+        - `server_join_message`: the DM links to your lobby, because the verify button doesn't work in DMs. With DMs only, post a verify button in the lobby with `/lobby button`; members with closed DMs get the message in the lobby as usual.
+        - `verification_completed_message`: members with closed DMs don't get the DM.
+        - `server_leave_message`: the member who left gets the DM if they still share a server with Ageverifier. Your leave log keeps recording leaves.
+
+        **Permissions:**
+        - You'll need the `Manage Server` permission to use this command.
+        """
+		key = destination_key(message.value)
+		if destination.value == MessageDestination.CHANNEL :
+			# CHANNEL is the default, so the row is removed instead of stored.
+			ConfigTransactions().config_unique_remove(guild_id=interaction.guild.id, key=key)
+		else :
+			ConfigTransactions().config_unique_add(guildid=interaction.guild.id, key=key, value=destination.value,
+			                                       overwrite=True)
+		Queue().add(ConfigUtils.log_change(interaction.guild, {key : destination.value},
+		                                   user_name=interaction.user.mention))
+		where = {MessageDestination.CHANNEL : "its channel", MessageDestination.DM : "the member's DMs",
+		         MessageDestination.BOTH : "its channel and the member's DMs"}[MessageDestination(destination.value)]
+		reply = f"`{message.value}` will now be sent to {where}."
+		if message.value == "server_join_message" and destination.value == MessageDestination.DM :
+			reply += ("\n\nThe verify button only works in your server, so make sure your lobby has one: run `/lobby button` "
+			          "in the lobby channel. Lobby clean-up looks for the join messages in the lobby, so it won't find members "
+			          "who only got theirs by DM.")
+		return await send_response(interaction, reply, ephemeral=True)
 
 	@app_commands.command(description="Allows you to enable or disable various features of the bot.")
 	@app_commands.choices(action=[Choice(name=x, value=x) for x in ["enabled", "disabled"]],

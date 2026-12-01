@@ -36,17 +36,52 @@ below.
 
 ## Welcome & System Messages
 
-These are the messages the bot posts automatically at different points. You write the text yourself, and the bot fills
-in details like the user's name and your server name. You can write the welcome messages for free; note that the leave
-message is only *sent* when the premium **Send Leave Message** feature is enabled, and that the verification button
-label can only be changed with premium.
+These are the messages the bot sends automatically at different points. Each one is sent exactly as you write it, up
+to 1500 characters, and placeholders in braces are filled in when it is sent. Leave a message unset (or reset it on the
+dashboard) to get the default. The verification button label can only be changed with premium.
 
-| Setting                            | What it does                                                                                                                                                                                         | Default | Plan       |
-|------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|------------|
-| **Verification Completed Message** | The welcome message posted in your verification-completed channel once a user finishes verifying. It automatically begins with `Welcome to {server name} {user}!` and then your custom text follows. | Not set | Free       |
-| **Server Join Message**            | The very first message a new user sees when they join, posted in your lobby channel. It automatically begins with `Welcome {user}!` followed by your custom text.                                    | Not set | Free       |
-| **Server Leave Message**           | The message sent when a user leaves your server. Requires the premium *Send Leave Message* feature to actually be delivered.                                                                         | Not set | 💎 Premium |
-| **Verification Button Label**      | 💎 The text on the verification button itself — the green button members click to start verifying. Maximum 80 characters (Discord's limit). When it is not set, the button reads `Start Age Verification!`. | Not set | 💎 Premium |
+| Setting                            | What it does                                                                                                                                       | Default                                                         | Plan       |
+|------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|------------|
+| **Server Join Message**            | The first message new members see, with the verify button, in your lobby (or by DM, see below).                                                   | `Welcome {user}!` and a note that the message isn't set up      | Free       |
+| **Verification Completed Message** | The welcome members get once they are verified, in your verification-completed channel (or by DM).                                                | `Welcome to {server} {user}!`                                   | Free       |
+| **Server Leave Message**           | Sent when a member leaves: in your leave log after `name (id) has left!`, or to the member by DM. Only sent when **Send Leave Message** is on.      | `...`                                                           | Free       |
+| **Verification Button Label**      | 💎 The text on the verification button itself. Maximum 80 characters (Discord's limit). No placeholders.                                          | `Start Age Verification!`                                       | 💎 Premium |
+| **Website Verification Message**   | The reply members get when they press the verify button and your server uses website verification. Only they see it.                             | `This server uses our online verification system. …`            | Free       |
+| **Verification Reminder Message**  | The DM members get when they left the website verification unfinished. Only sent when the 💎 premium verification reminder is on.                 | `You opened the age verification page for **{server}** but …`   | Free       |
+| **ID Verification Message**        | Your own instructions for members asked to verify with ID, added under Ageverifier's instructions in the ID verification DM. Those always stay, because they explain how the ID is handled. | Not set | Free |
+| **ID Note Code**                   | The code members write on the note next to their ID, so staff know the photo was taken for your server. Up to 50 characters.                     | `{server_word}{year}`                                           | Free       |
+
+Set them with `/config messages`, or on the dashboard's Messages page, which shows a preview of each message.
+
+### Placeholders
+
+| Placeholder      | Becomes                                                                              |
+|------------------|--------------------------------------------------------------------------------------|
+| `{user}`         | The member, as a mention                                                             |
+| `{user_name}`    | The member's username                                                                |
+| `{user_id}`      | The member's Discord id                                                              |
+| `{server}`       | Your server's name                                                                   |
+| `{member_count}` | How many members your server has                                                     |
+| `{lobby}`        | Your lobby channel (a mention in the server, `#name` in a DM)                         |
+| `{min_age}`      | Your server's minimum age                                                            |
+| `{server_word}`  | **ID Note Code only:** the first word of your server's name                          |
+| `{year}`         | **ID Note Code only:** the current year                                              |
+
+Anything else in braces is left as you typed it. Denial reasons take the same placeholders.
+
+### Sending a message to DMs
+
+The join, verification completed and leave messages are posted in their channel by default. With
+`/config message_destination`, or the **Send to** picker on each message on the dashboard's Messages page, you can send
+one to the member's DMs instead, or to both. A DM ends with a small "Sent from *your server*" line, because members are
+in many servers.
+
+- **Server Join Message:** the DM links to your lobby, because the verify button only works inside your server. With
+  DMs only, post a verify button in the lobby with `/lobby button`; members with closed DMs get the message in the lobby
+  as usual. Lobby clean-up only finds members whose join message was posted in the lobby.
+- **Verification Completed Message:** members with closed DMs don't get the DM.
+- **Server Leave Message:** the member who left gets it by DM if they still share a server with Ageverifier. Your leave
+  log keeps recording every leave.
 
 ---
 
@@ -292,7 +327,6 @@ These are simple on/off switches for major features.
 |-----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|------------|
 | **Send Join Message**                   | Turns the lobby welcome message on or off for new members.                                                                                                                  | On      | Free       |
 | **Send Verification Completed Message** | Turns the "you're verified" welcome message on or off.                                                                                                                      | On      | Free       |
-| **DM Verification Completed Message**   | Also sends the "you're verified" message to the member's DMs. It works independently of the toggle above, so turning that one off and this one on gives you a DM-only welcome. (Members with DMs closed simply don't receive it.) | Off     | Free       |
 | **Automatic Verification**              | Lets the bot approve verifications automatically instead of requiring a staff member to approve each one. *(Note: the Approval Ping Role does not apply while this is on.)* | Off     | Free       |
 | **Autokick Underaged Users**            | Automatically removes users who don't meet your server's age requirement.                                                                                                   | Off     | Free       |
 | **Autokick On Discrepancy**             | Automatically removes a user when the **age** they entered doesn't match the **date of birth** they provided during verification. They're kicked with a message explaining the mismatch and inviting them to appeal to staff. | Off     | Free       |

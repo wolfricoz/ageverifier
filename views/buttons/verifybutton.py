@@ -10,6 +10,7 @@ from classes.encryption import Encryption
 from classes.gdpr import confirm_removal_cancellation
 from classes.lobbyprocess import LobbyProcess
 from classes.lobbytimers import LobbyTimers
+from classes.templating import fit, member_context, render, stored_message
 from classes.verification.setup_check import member_message, missing_verification_settings, notify_staff
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.UserTransactions import UserTransactions
@@ -87,7 +88,9 @@ class VerifyButton(discord.ui.View) :
 			website_base = os.getenv("DASHBOARD_URL")
 			url = f"{website_base}/ageverifier/verification/{interaction.user.id}/{interaction.guild.id}/{uuid}"
 
-			await send_response(interaction, f"This server uses our online verification system. Please use the button below to visit our verification page.", ephemeral=True, view=WebsiteButton(url))
+			reply = render(stored_message(interaction.guild.id, "website_verification_message"),
+			               member_context(interaction.user, interaction.guild))
+			await send_response(interaction, fit(reply), ephemeral=True, view=WebsiteButton(url))
 			return
 
 

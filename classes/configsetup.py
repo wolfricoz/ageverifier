@@ -15,8 +15,9 @@ from classes.support.queue import Queue
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ConfigTransactions import ConfigTransactions
-from resources.data.config_variables import VERIFICATION_KEY, VerificationMethods, available_toggles, channelchoices, \
-	config_title, is_required_key, messagechoices, rolechoices
+from resources.data.config_variables import MESSAGE_DESTINATION_KEYS, MESSAGE_PLACEHOLDERS, SETUP_MESSAGES, \
+	VERIFICATION_KEY, VerificationMethods, available_toggles, channelchoices, config_title, is_required_key, \
+	messagechoices, rolechoices
 from views.buttons.confirmButtons import confirmAction
 from views.select.configselectroles import ConfigSelectChannels, ConfigSelectRoles, ConfigSelectVerificationMode
 
@@ -103,9 +104,13 @@ class ConfigSetup :
 				continue
 			if not await self.prompt_choice(interaction, key, value, "role") :
 				return False
+		# Only the three main messages: the others are niche (ID, premium) and are set with /config messages.
 		for messagekey, messagevalue in messagechoices.items() :
+			if messagekey not in MESSAGE_DESTINATION_KEYS :
+				continue
 			msg = await interaction.channel.send(f"Please set the message for {messagekey}\n"
 			                                     f"{messagevalue}\n"
+			                                     f"You can use {' '.join('{' + name + '}' for name in MESSAGE_PLACEHOLDERS)}\n"
 			                                     f"Type `cancel` to cancel, or `next` to go to the next message")
 			try :
 				# Only this user in this channel: otherwise their next message anywhere,
@@ -359,12 +364,7 @@ class ConfigSetup :
 
 	async def set_messages(self, guild, messagechoices) :
 		for messagekey, messagevalue in messagechoices.items() :
-			message_dict = {
-				'server_join_message'          : f"Please read the rules in the rules channel and click the verify button below to get started.",
-				'verification_completed_message' : "Be sure to get some roles in the roles channel and if you need help be sure to ask the staff!",
-				'server_leave_message': 'Thanks for hanging out with us! 👋'
-			}
-			default = message_dict.get(messagekey)
+			default = SETUP_MESSAGES.get(messagekey)
 			if default is None :
 				# Not every message has a starting text worth writing during setup; the
 				# verification button label, for instance, already falls back on its own.
