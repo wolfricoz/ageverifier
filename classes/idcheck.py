@@ -9,6 +9,7 @@ from discord_py_utilities.permissions import check_missing_guild_permissions
 
 from classes.gdpr import pending_removal_date
 from classes.permissions_notice import PermissionNotice
+from classes.verification.idlistnotice import notify_added_to_id_list
 from classes.verification.inform import notify_agecheck
 from databases.current import IdVerification
 from databases.enums.joinhistorystatus import JoinHistoryStatus
@@ -224,13 +225,9 @@ class IdCheck(ABC) :
 	@staticmethod
 	@abstractmethod
 	async def add_check(user, guild, message) :
-
-		VerificationTransactions().set_idcheck_to_true(
-			user.id,
-			f"{datetime.datetime.now(datetime.timezone.utc).strftime('%m/%d/%Y')}: {message}",
-			server=guild.name
-
-		)
+		reason = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%m/%d/%Y')}: {message}"
+		if VerificationTransactions().set_idcheck_to_true(user.id, reason, server=guild.name) :
+			await notify_added_to_id_list(user, guild.name, reason)
 
 	@staticmethod
 	@abstractmethod

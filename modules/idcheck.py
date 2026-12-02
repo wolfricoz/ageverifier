@@ -10,6 +10,7 @@ from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
 from classes.idcheck import IdCheck
 from classes.support.queue import Queue
+from classes.verification.idlistnotice import notify_added_to_id_list
 from databases.current import IdVerification
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from resources.data.responses import StringStorage
@@ -89,7 +90,10 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 		if reason is None :
 			await interaction.followup.send(f"Please include a reason")
 			return
+		existing = VerificationTransactions().get_id_info(user.id)
 		VerificationTransactions().update_check(user.id, reason, idcheck, server=interaction.guild.name)
+		if idcheck and (existing is None or not existing.idcheck) :
+			await notify_added_to_id_list(user, interaction.guild.name, reason)
 		await interaction.followup.send(
 			f"{user.mention}'s userid entry has been updated with reason: {reason} and idcheck: {idcheck}")
 
@@ -148,6 +152,7 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 
 		# Creates the entry, or turns a deleted (idcheck off) one back on.
 		VerificationTransactions().update_check(user.id, reason, True, server=interaction.guild.name)
+		await notify_added_to_id_list(user, interaction.guild.name, reason)
 		await send_response(interaction,
 			f"<@{user.id}>'s userid entry has been added with reason: {reason} and idcheck: {True}")
 

@@ -8,6 +8,7 @@ from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, Index, I
 	create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 from sqlalchemy.sql import func
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy_utils import create_database, database_exists
 
 from databases.enums.joinhistorystatus import JoinHistoryStatus
@@ -135,12 +136,31 @@ class Config(Base) :
 
 # noinspection PyTypeChecker, PydanticTypeChecker
 
+class EncryptedText(TypeDecorator) :
+	"""Text stored as a Fernet token and handed back as plain text; never filter or sort on it."""
+	impl = Text
+	cache_ok = True
+
+	def process_bind_param(self, value, dialect) :
+		if value is None :
+			return None
+		from classes.encryption import Encryption
+		return Encryption().encrypt_token(value)
+
+	def process_result_value(self, value, dialect) :
+		# Passthrough covers rows from before the column was encrypted, until the migration has run.
+		from classes.encryption import Encryption
+		return Encryption().decrypt_or_passthrough(value)
+
+
 # noinspection PyTypeChecker, PydanticTypeChecker
 class IdVerification(Base) :
 	__tablename__ = "verification"
 	uid: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.uid", ondelete="CASCADE"), primary_key=True,
 	                                 autoincrement=False)
-	reason: Mapped[Optional[str]] = mapped_column(String(1024))
+	# Staff write the ID check reason, often with personal details, and it shows in every server the
+	# member joins, so it is encrypted like the dates of birth. Text: a token is about 1.4x the plain text.
+	reason: Mapped[Optional[str]] = mapped_column(EncryptedText)
 	idcheck: Mapped[bool] = mapped_column(Boolean, default=False)
 	idverified: Mapped[bool] = mapped_column(Boolean, default=False)
 	verifieddob: Mapped[Optional[str]] = mapped_column(String(2048))

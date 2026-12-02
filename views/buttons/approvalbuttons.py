@@ -13,6 +13,7 @@ from classes.encryption import Encryption
 from classes.idcheck import IdCheck
 from classes.lobbyprocess import LobbyProcess
 from classes.membernotes import format_notes
+from classes.verification.idlistnotice import notify_added_to_id_list
 from classes.whitelist import check_whitelist
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.enums.loggedmessagetype import LoggedMessageType
@@ -230,9 +231,9 @@ class ApprovalButtons(discord.ui.View) :
 			                    'The bot has restarted and the data of this button is missing. Please manually report user to admins',
 			                    ephemeral=True)
 		await send_response(interaction, 'User flagged for manual ID.', ephemeral=True)
-		VerificationTransactions().set_idcheck_to_true(self.user.id,
-		                                               f"manually flagged by {interaction.user.name} with reason: {reason}",
-		                                               server=interaction.guild.name)
+		flag_reason = f"manually flagged by {interaction.user.name} with reason: {reason}"
+		if VerificationTransactions().set_idcheck_to_true(self.user.id, flag_reason, server=interaction.guild.name) :
+			await notify_added_to_id_list(self.user, interaction.guild.name, flag_reason)
 		JoinHistoryTransactions().update(self.user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
 		await IdCheck.send_id_log(interaction.guild, self.user, reason, interaction.client)
 		await interaction.message.edit(view=self)
