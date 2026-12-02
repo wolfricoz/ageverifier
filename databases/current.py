@@ -192,6 +192,21 @@ class AgeVerifications(Base) :
 	user: Mapped["Users"] = relationship(back_populates="age_verifications")
 
 
+class DobAccessLog(Base) :
+	"""One read of a user's decrypted date of birth through the API; never the date of birth itself."""
+	# The API hands out plaintext dates of birth to anyone holding its token, so each read is recorded to
+	# spot misuse. viewer is the Discord id the caller says asked for it (the dashboard sends the logged-in
+	# user); None when the caller didn't say. Rows go with the user through uid and are pruned after
+	# DOB_ACCESS_LOG_RETENTION_DAYS by the daily retention task.
+	__tablename__ = "dob_access_log"
+	id: Mapped[int] = mapped_column(primary_key=True)
+	uid: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.uid", ondelete="CASCADE"), nullable=False,
+	                                 index=True)
+	viewer: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+	source: Mapped[str] = mapped_column(String(64), nullable=False)
+	accessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 class Timers(Base) :
 	__tablename__ = "timers"
 	id: Mapped[int] = mapped_column(primary_key=True)

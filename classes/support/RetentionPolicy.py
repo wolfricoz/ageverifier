@@ -4,11 +4,13 @@ import discord
 
 from databases.transactions.ButtonTransactions import LobbyDataTransactions
 from databases.transactions.ConfigData import ConfigData
+from databases.transactions.DobAccessLogTransactions import DobAccessLogTransactions
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
 from databases.transactions.LoggedMessageTransactions import LoggedMessageTransactions
 from databases.transactions.UserTransactions import UserTransactions
 from databases.transactions.WebsiteDataTransactions import WebsiteDataTransactions
-from resources.data.config_variables import LOBBY_LOG_DELETES_PER_RUN, LOBBY_LOG_RETENTION_DAYS
+from resources.data.config_variables import DOB_ACCESS_LOG_RETENTION_DAYS, LOBBY_LOG_DELETES_PER_RUN, \
+	LOBBY_LOG_RETENTION_DAYS
 
 # The channels a lobby-log message can sit in; used for messages from before logged_messages existed.
 LOBBY_LOG_CHANNEL_KEYS = ("age_log", "reverify_age_log")
@@ -30,6 +32,8 @@ def enforce_data_retention_policy() :
 	# The privacy policy promises IP and device hashes go 30 days after they were last seen. This sweep
 	# existed since the hashes were introduced but was never scheduled, so they lived as long as the row.
 	UserTransactions().clear_expired_ips()
+	pruned = DobAccessLogTransactions().prune(DOB_ACCESS_LOG_RETENTION_DAYS)
+	logging.info(f"Deleted {pruned} date of birth access records")
 
 
 async def delete_old_lobby_logs(bot: discord.Client, days: int = LOBBY_LOG_RETENTION_DAYS,

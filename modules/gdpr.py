@@ -9,6 +9,7 @@ from discord_py_utilities.messages import send_response
 from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
 from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
+from databases.transactions.DobAccessLogTransactions import DobAccessLogTransactions
 from databases.transactions.MemberNoteTransactions import MemberNoteTransactions
 from databases.transactions.UserTransactions import UserTransactions
 from databases.transactions.VerificationTransactions import VerificationTransactions
@@ -112,6 +113,7 @@ If you want to continue, please confirm your request."""
 		                            f"\nID Verified: {'Yes' if id_verified and id_verified.idverified else 'No'}"
 		                            f"\nPending removal: {f'Yes, scheduled for on or shortly after {removal_date}' if removal_date else 'No'}"
 		                            f"{notes_line}"
+		                            f"\nDate of birth lookups through our API (last year): {DobAccessLogTransactions().count_for_user(interaction.user.id)}"
 		                            f"\n\n-# Note: All personal data is encrypted and stored securely. If you have any questions or concerns please contact the developer `ricostryker` or join our [support server]({invite}) and open a ticket.")
 
 		await send_response(interaction, "Your data will be sent to you through DM..", ephemeral=True)

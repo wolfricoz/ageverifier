@@ -34,6 +34,9 @@ IP_RETENTION_DAYS = 30
 LOBBY_LOG_RETENTION_DAYS = 365
 LOBBY_LOG_DELETES_PER_RUN = 500
 
+# Records of API reads of a decrypted date of birth (databases.current.DobAccessLog) are kept this long.
+DOB_ACCESS_LOG_RETENTION_DAYS = 365
+
 # Risk score shown on online verification approvals, see classes.verification.risk.
 # Each signal adds its points once; the total is capped at RISK_MAX. A device-only
 # alt scores lower than an IP alt because identical phone models can share a
