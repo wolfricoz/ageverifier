@@ -77,7 +77,7 @@ class Config(commands.GroupCog, name="config",
         - The bot needs `Send Messages`, `Embed Links`, and `View Channel` permissions in the channel where you run this command.
         """
 		# Setup must never end in "Command failed": anything unexpected is reported to Sentry and the
-		# DEV channel here, and the user is told how to carry on instead.
+		# AUDIT channel here, and the user is told how to carry on instead.
 		try :
 			# Before anything else talks to Discord: the interaction has to be answered within 3 seconds,
 			# and a channel message sent first was enough to miss that (AGEVERIFIER-G6).
@@ -148,7 +148,7 @@ class Config(commands.GroupCog, name="config",
 		return None
 
 	def report_setup_error(self, interaction: discord.Interaction, error: Exception) -> str | None :
-		"""Reports through the error handler's own Sentry and DEV channel route, so a caught setup
+		"""Reports through the error handler's own Sentry and AUDIT channel route, so a caught setup
 		error shows up exactly like an uncaught one. Returns the Sentry event id."""
 		logs = self.bot.get_cog("Logging")
 		guild = interaction.guild
@@ -160,7 +160,7 @@ class Config(commands.GroupCog, name="config",
 		guild_label = f"{guild.name} {guild.id}" if guild else f"DM {interaction.user.id}"
 		tb = "".join(traceback.format_exception(error))
 		logging.warning(f"\n{guild_label} setup with arguments {arguments}: {tb}")
-		Queue().add(logs._notify_dev(f"{guild_label}: {interaction.user}: setup with arguments {arguments} (handled)",
+		Queue().add(logs._notify_audit(f"{guild_label}: {interaction.user}: setup with arguments {arguments} (handled)",
 		                             event_id, tb), 0)
 		return event_id
 

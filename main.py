@@ -22,6 +22,7 @@ from classes import whitelist
 from classes.access import AccessControl
 from classes.blacklist import blacklist_check
 from classes.devguild import sync_dev_guild
+from classes.devroom import notify_audit, notify_dev
 from classes.dashboard.Servers import Servers as DashServers
 from classes.jsonmaker import Configer
 from classes.onboarding import Onboarding
@@ -70,6 +71,8 @@ if debug :
 bot = commands.AutoShardedBot(command_prefix=PREFIX, case_insensitive=False, intents=intents, activity=activity,
                               shard_count=shard_count)
 bot.DEV = int(os.getenv("DEV"))
+# Staff-only channel for notices that name users, servers or owners (classes/devroom.py).
+bot.AUDIT = int(os.getenv("AUDIT") or 0)
 
 # Exceptions caused by a server's own setup (missing Discord permissions, an unset
 # or deleted config channel), not by a bug in the bot. These are surfaced to the
@@ -177,13 +180,12 @@ async def on_ready() :
 	# Queue().add(ConfigData().load_all_guilds(), 2)
 	AccessControl().reload()
 	logging.info("Bot starting up")
-	devroom = bot.get_channel(bot.DEV)
 	# CREATES A COUNTER TO KEEP TRACK OF HOW MANY GUILDS / SERVERS THE BOT IS CONNECTED TO.
 	whitelist.create_whitelist(bot.guilds)
 	await Configer.create_bot_config()
 	Queue().add(bot.tree.sync(), 2)
 	Queue().add(sync_dev_guild(bot), 2)
-	Queue().add(devroom.send(f"AgeVerifier is in {len(bot.guilds)} guilds. Ageverifier {VERSION}"), 2)
+	Queue().add(notify_dev(bot, f"AgeVerifier is in {len(bot.guilds)} guilds. Ageverifier {VERSION}"), 2)
 	logging.info(f"Commands synced, start up done! Connected to {len(bot.guilds)} guilds and {bot.shard_count} shards.")
 	logging.info("Loaded routers: " + ", ".join(routers))
 
@@ -194,13 +196,14 @@ async def on_ready() :
 @bot.event
 async def on_guild_join(guild) :
 	# adds user to database
-	devroom = bot.get_channel(bot.DEV)
-	await devroom.send(f"Ageverifier is now in {len(bot.guilds)}! It just joined:"
-	                   f"\nGuild: `{guild}({guild.id})`"
-	                   f"\nOwner: `{guild.owner}({guild.owner_id})`"
-	                   f"\nMember count: {guild.member_count}"
-	                   f"\n\nThank you for choosing Ageverifier to keep your server safe.")
-	if await blacklist_check(guild, devroom) :
+	# #status is public, so it gets the count only. Server and owner details go to the staff-only AUDIT channel.
+	await notify_dev(bot, f"Ageverifier is now in {len(bot.guilds)} servers! "
+	                      f"Thank you for choosing Ageverifier to keep your server safe.")
+	await notify_audit(bot, f"Ageverifier is now in {len(bot.guilds)}! It just joined:"
+	                        f"\nGuild: `{guild}({guild.id})`"
+	                        f"\nOwner: `{guild.owner}({guild.owner_id})`"
+	                        f"\nMember count: {guild.member_count}")
+	if await blacklist_check(guild, bot) :
 		await guild.owner.send("This server is blacklisted. If this is a mistake then please contact the developer.")
 		return
 
@@ -242,10 +245,12 @@ async def on_guild_join(guild) :
 
 @bot.event
 async def on_guild_remove(guild) :
-	devroom = bot.get_channel(bot.DEV)
-	await devroom.send(f"Left `{guild.name}({guild.id})`")
 	# Waits for the log buffer to flush before reading it, so it runs apart from this event.
+	# Scheduled first: the DEV notice used to crash before it got here (AGEVERIFIER-K1).
 	bot.loop.create_task(quickleaves.capture(guild))
+	# An unavailable guild has no name.
+	await notify_dev(bot, f"Ageverifier left a server and is now in {len(bot.guilds)} servers.")
+	await notify_audit(bot, f"Left `{guild.name or 'unknown server'}({guild.id})`")
 
 
 # cogloader
