@@ -68,7 +68,7 @@ class TestSetupCommand(unittest.IsolatedAsyncioTestCase) :
 		self.interaction.response.is_done.return_value = True
 		logs = mock.MagicMock()
 		logs._capture.return_value = "abc123"
-		logs._notify_dev = mock.MagicMock()
+		logs._notify_audit = mock.MagicMock()
 		self.bot.get_cog.return_value = logs
 		with mock.patch.object(config_module.ConfigSetup, "manual", new_callable=mock.AsyncMock,
 		                       side_effect=RuntimeError("boom")), \

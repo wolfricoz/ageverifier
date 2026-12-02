@@ -1,14 +1,15 @@
-"""DEV channel notices must not crash the event that sends them (AGEVERIFIER-K1)."""
+"""DEV channel notices must not crash the event that sends them (AGEVERIFIER-K1), and notices with personal
+data go to the staff-only AUDIT channel, never the public DEV (#status) channel."""
 import unittest
 from unittest import mock
 
 import discord
 
-from classes.devroom import get_dev_channel, notify_dev
+from classes.devroom import get_audit_channel, get_dev_channel, notify_audit, notify_dev
 
 
-def make_bot(cached=None, fetched=None, fetch_error=None) :
-	bot = mock.MagicMock(DEV=123)
+def make_bot(cached=None, fetched=None, fetch_error=None, audit=456) :
+	bot = mock.MagicMock(DEV=123, AUDIT=audit)
 	bot.get_channel.return_value = cached
 	bot.fetch_channel = mock.AsyncMock(return_value=fetched, side_effect=fetch_error)
 	return bot
@@ -44,3 +45,43 @@ class TestDevRoom(unittest.IsolatedAsyncioTestCase) :
 		cached.send.side_effect = discord.Forbidden(mock.MagicMock(status=403), "Missing Access")
 		with mock.patch("classes.devroom.logging") :
 			self.assertIsNone(await notify_dev(make_bot(cached=cached), "Left `x(1)`"))
+
+
+class TestAuditRoom(unittest.IsolatedAsyncioTestCase) :
+
+	async def test_audit_notice_goes_to_the_audit_channel(self) :
+		cached = channel()
+		bot = make_bot(cached=cached)
+		await notify_audit(bot, "123's dob added in Server by mod")
+		bot.get_channel.assert_called_once_with(456)
+		cached.send.assert_awaited_once_with("123's dob added in Server by mod")
+
+	async def test_unset_audit_channel_never_falls_back_to_dev(self) :
+		cached = channel()
+		bot = make_bot(cached=cached, audit=0)
+		with mock.patch("classes.devroom.logging") :
+			self.assertIsNone(await get_audit_channel(bot))
+			await notify_audit(bot, "123 has been ID verified")
+		bot.get_channel.assert_not_called()
+		bot.fetch_channel.assert_not_awaited()
+		cached.send.assert_not_awaited()
+
+	async def test_audit_notice_can_carry_a_file(self) :
+		cached = channel()
+		attachment = mock.MagicMock()
+		await notify_audit(make_bot(cached=cached), "error header", file=attachment)
+		cached.send.assert_awaited_once_with("error header", file=attachment)
+
+
+class TestBlacklistNotice(unittest.IsolatedAsyncioTestCase) :
+
+	async def test_blacklist_leave_is_posted_to_audit(self) :
+		from classes import blacklist
+		guild = mock.MagicMock(id=1, leave=mock.AsyncMock())
+		bot = mock.MagicMock()
+		with mock.patch.object(blacklist.Configer, "is_blacklisted", mock.AsyncMock(return_value=True)), 				mock.patch.object(blacklist, "Queue") as queue, 				mock.patch.object(blacklist, "notify_audit", mock.MagicMock(return_value="sent")) as audit :
+			self.assertTrue(await blacklist.blacklist_check(guild, bot))
+		audit.assert_called_once()
+		self.assertIs(audit.call_args.args[0], bot)
+		queue.return_value.add.assert_called_once_with("sent")
+		guild.leave.assert_awaited_once()
