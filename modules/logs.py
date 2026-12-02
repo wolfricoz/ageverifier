@@ -46,9 +46,10 @@ LOG_BUFFER_CAPACITY = int(os.getenv("LOG_BUFFER_CAPACITY", "5000"))
 # Optional base URL to build a clickable Sentry link from an event id, e.g.
 # https://your-org.sentry.io/issues/?query=
 SENTRY_URL = os.getenv("SENTRY_URL")
-# Slash-command options never written to the log or sent to Sentry. The dob is
-# encrypted at rest, so echoing it here would undo that.
-REDACTED_OPTIONS = {"dob", "date_of_birth", "dateofbirth"}
+# Slash-command options never written to the log or sent to Sentry. The dob and the
+# ID check reason are encrypted at rest, so echoing them here would undo that; notes
+# and other free text are written by staff about identifiable members.
+REDACTED_OPTIONS = {"dob", "date_of_birth", "dateofbirth", "reason", "note", "message", "text"}
 
 logger = logging.getLogger('discord')
 
@@ -222,7 +223,8 @@ class Logging(commands.Cog):
 				scope.set_tag("guild.id", guild.id)
 				scope.set_context("guild", {"name": guild.name, "id": guild.id})
 			if user is not None:
-				scope.set_user({"id": user.id, "username": str(user)})
+				# The id ties an error to a support ticket; the username adds nothing to that.
+				scope.set_user({"id": user.id})
 			if command_name is not None:
 				scope.set_tag("command", command_name)
 			scope.set_context("command", {"name": command_name, "arguments": arguments})
@@ -356,7 +358,7 @@ class Logging(commands.Cog):
 		logging.info(f"{location}: {user}({user.id}) issued command: {command_name}")
 		sentry_sdk.add_breadcrumb(
 			category="command", level="info",
-			message=f"{command_name} by {user} in {location}")
+			message=f"{command_name} by {user.id} in {location}")
 
 	# ============================================================
 	@commands.Cog.listener(name='on_app_command_completion')
@@ -371,7 +373,7 @@ class Logging(commands.Cog):
 			f"with arguments: {arguments}")
 		sentry_sdk.add_breadcrumb(
 			category="command", level="info",
-			message=f"{command_name.name} by {user} in {location}",
+			message=f"{command_name.name} by {user.id} in {location}",
 			data={"arguments": arguments})
 
 
