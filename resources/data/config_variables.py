@@ -27,6 +27,13 @@ QUICK_LEAVE_RETENTION_DAYS = 90
 # carried for the full 365 day record retention.
 IP_RETENTION_DAYS = 30
 
+# Join history is unlinked from the user after 90 days but keeps the lobby-log message id for the lobby cleanup.
+# After LOBBY_LOG_RETENTION_DAYS the retention task deletes that message and clears the id, so the row becomes
+# anonymous. LOBBY_LOG_DELETES_PER_RUN caps each daily run, so the first run works through the backlog over
+# several days instead of firing thousands of deletes at Discord at once.
+LOBBY_LOG_RETENTION_DAYS = 365
+LOBBY_LOG_DELETES_PER_RUN = 500
+
 # Risk score shown on online verification approvals, see classes.verification.risk.
 # Each signal adds its points once; the total is capped at RISK_MAX. A device-only
 # alt scores lower than an IP alt because identical phone models can share a
