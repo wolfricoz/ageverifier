@@ -16,6 +16,7 @@ from classes.membernotes import format_notes
 from classes.whitelist import check_whitelist
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.enums.loggedmessagetype import LoggedMessageType
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.ButtonTransactions import LobbyDataTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.DenialReasonTransactions import DenialReasonTransactions
@@ -167,6 +168,9 @@ class ApprovalButtons(discord.ui.View) :
 		# Share this with the age commands
 		try :
 			await LobbyProcess.approve_user(interaction.guild, self.user, self.dob, self.age, interaction.user.name)
+		except PendingRemoval as e :
+			# followup, not send_response: the interaction is answered, and the fallback would post publicly.
+			await interaction.followup.send(e.staff_message(self.user.mention), ephemeral=True)
 		except discord.NotFound :
 			await send_response(interaction, "User not found, please manually add them to the database.", ephemeral=True)
 

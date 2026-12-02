@@ -88,7 +88,9 @@ class IdCheck(ABC) :
 			                    ephemeral=True)
 			lobbymod = interaction.guild.get_channel_or_thread(
 				ConfigData().get_key_int_or_zero(interaction.guild.id, "approval_channel"))
-			await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}\n" + message.get('channel-message', "Message not found."))
+			debug_message = await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}\n" + message.get('channel-message', "Message not found."))
+			# Tracked for GDPR removal: the content carries the raw date of birth.
+			LoggedMessageTransactions().track(debug_message, interaction.user.id, LoggedMessageType.APPROVAL)
 			await IdCheck.auto_kick(interaction.user, m_key, interaction.guild, channel, message.get('channel-message', "Message not found."))
 
 			return
@@ -181,8 +183,10 @@ class IdCheck(ABC) :
 			                                     "There was an issue with the age and date of birth you provided. Please try again."))
 			lobbymod = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "approval_channel"))
 			if lobbymod :
-				await lobbymod.send(
+				debug_message = await lobbymod.send(
 					f"Lobby Debug] Age: {age} dob {dob} userid: {user.mention}\n" + message.get('channel-message'))
+				# Tracked for GDPR removal: the content carries the raw date of birth.
+				LoggedMessageTransactions().track(debug_message, user.id, LoggedMessageType.APPROVAL)
 			return
 
 		if verify_button :

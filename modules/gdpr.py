@@ -51,7 +51,7 @@ class gdpr(commands.GroupCog, description="Commands related to your data and pri
 			return
 		text = """You have requested to have your data removed under GDPR. 
 
-- AgeVerifier cannot confirm your age, so we will notify the owners of any guilds you are in.  
+- AgeVerifier can no longer confirm your age, so we will tell the servers that verified you.  
 - Your data will be **hidden for 30 days** before being permanently deleted.  
 - If you submit your date of birth again during this time, the removal process will be **canceled**.  
 

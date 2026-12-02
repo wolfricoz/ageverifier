@@ -14,6 +14,7 @@ from classes.permissions_notice import PermissionNotice
 from classes.verification.setup_check import VerificationNotSetUp, member_message, missing_verification_settings, \
 	notify_staff
 from databases.enums.joinhistorystatus import JoinHistoryStatus
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
@@ -106,6 +107,9 @@ class VerificationProcess :
 				return self.discrepancy
 			self.cache.add_submission(self.member.id, dob, overwrite=True)
 			# === Validation finished, we now start processing the member ===
+			# A removal requested after this verification started (an online link opened earlier, say)
+			# must not be undone by an automatic approval or put in front of staff.
+			UserTransactions().refuse_if_pending_removal(self.member.id)
 			automatic_status = ConfigData().get_key_or_none(self.guild.id, "automatic_verification")
 			if automatic_status and (automatic_status == "ENABLED" or self.reverify) :
 				await LobbyProcess.approve_user(self.guild, self.member, dob, self.age, "automatic_verification",
@@ -126,6 +130,11 @@ class VerificationProcess :
 			self.error = ("AgeVerifier is missing permissions in this server, so your verification could not be sent to the staff. "
 			              "The staff have been told; please try again later.")
 			logging.warning(f"AgeVerifier is missing permissions to process a verification in {self.guild.id}.")
+			return self.error
+		except PendingRemoval :
+			self.error = ("You have asked AgeVerifier to delete your data, so nothing was stored. To cancel the "
+			              "removal and verify, start verification again with the button in the server.")
+			logging.info(f"Verification for {self.member.id} in {self.guild.id} stopped: removal pending.")
 			return self.error
 		except VerificationNotSetUp as e :
 			# Staff haven't set the channels verification needs; the member can't fix that.

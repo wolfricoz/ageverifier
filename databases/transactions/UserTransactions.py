@@ -11,6 +11,7 @@ from classes.iphash import hash_fingerprint, hash_ip
 from databases import current as db
 from databases.current import IdVerification, Users, Warnings
 from databases.exceptions.CommitError import CommitError
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ConfigTransactions import ConfigTransactions
 from databases.transactions.DatabaseTransactions import DatabaseTransactions
@@ -152,6 +153,28 @@ class UserTransactions(DatabaseTransactions) :
 		if userdata is None or userdata.deleted_at is None :
 			return None
 		return userdata.deleted_at + timedelta(days=GDPR_REMOVAL_GRACE_DAYS)
+
+
+	def refuse_if_pending_removal(self, userid: int) -> None :
+		"""Raises PendingRemoval if the user asked for their data to be removed.
+
+		Staff approval paths call this before storing a date of birth: update_user_dob clears
+		deleted_at, so without the check a staff click would undo the member's erasure request.
+		"""
+		if self.get_pending_removal(userid) is not None :
+			raise PendingRemoval(userid)
+
+
+	def cancel_removal(self, userid: int) -> bool :
+		"""Cancels a pending removal at the user's own request. True if one was cancelled."""
+		with self.createsession() as session :
+			userdata: Users = self.get_user(userid, deleted=True, session=session)
+			if userdata is None or userdata.deleted_at is None :
+				return False
+			userdata.deleted_at = None
+			self.commit(session)
+			logging.info(f"Pending removal for {userid} cancelled by the user")
+			return True
 
 
 	def permanent_delete(self, userid: int, guildname: str) :

@@ -15,6 +15,7 @@ from classes.kernel.LocalCacheStorage import LocalCacheStorage
 from classes.lobbyprocess import LobbyProcess
 from classes.whitelist import whitelist
 from databases.current import Users
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
 from databases.transactions.ServerTransactions import ServerTransactions
 from databases.transactions.UserTransactions import UserTransactions
@@ -137,6 +138,10 @@ class Database(commands.GroupCog, name="database", description="Commands for int
 		dob = await AgeCalculations.validatedob(dob, interaction)
 		if dob is False :
 			return send_response(interaction, "Invalid date of birth format. Please use mm/dd/yyyy.")
+		try :
+			UserTransactions().refuse_if_pending_removal(user.id)
+		except PendingRemoval as e :
+			return await send_response(interaction, e.staff_message(user.mention), ephemeral=True)
 		UserTransactions().add_user_full(str(user.id), dob, interaction.guild.name, guild_id=interaction.guild.id)
 		await send_response(interaction, f"{user.name}({user.id}) added to the database with dob: {dob}")
 		await LobbyProcess.age_log(user.id, dob, interaction)

@@ -5,6 +5,7 @@ from classes.AgeCalculations import AgeCalculations
 from classes.encryption import Encryption
 from classes.lobbyprocess import LobbyProcess
 from classes.support.queue import Queue
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.UserTransactions import UserTransactions
 
 
@@ -35,6 +36,12 @@ class CrossServerAccessButton(discord.ui.View) :
 		record = UserTransactions().get_user(self.member.id, deleted=True)
 		if record is None :
 			return await send_response(interaction, f"No verification record found for {self.member.name}.", ephemeral=True)
+
+		# Checked here as well as in approve_user: the approval is queued, so its refusal would go unseen.
+		try :
+			UserTransactions().refuse_if_pending_removal(self.member.id)
+		except PendingRemoval as e :
+			return await send_response(interaction, e.staff_message(self.member.mention), ephemeral=True)
 
 		date_of_birth = Encryption().decrypt(record.date_of_birth)
 		age = AgeCalculations.dob_to_age(date_of_birth)

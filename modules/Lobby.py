@@ -19,6 +19,7 @@ from classes.lobbyprocess import LobbyProcess
 from classes.permissions_notice import PermissionNotice
 from classes.text import plural
 from classes.whitelist import check_whitelist
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.ConfigData import ConfigData
 from views.buttons.approvalbuttons import ApprovalButtons
 from views.buttons.confirmButtons import confirmAction
@@ -165,7 +166,11 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
         - You'll need the `Manage Messages` permission to use this command.
         """
 		dob = AgeCalculations.dob_regex(dob)
-		await LobbyProcess.approve_user(ctx.guild, user, dob, age, ctx.author.name)
+		try :
+			await LobbyProcess.approve_user(ctx.guild, user, dob, age, ctx.author.name)
+		except PendingRemoval as e :
+			await ctx.send(e.staff_message(user.mention))
+			return
 		await ctx.message.delete()
 
 	@app_commands.command(description="Kicks all users who joined during a suspected raid.")
