@@ -172,7 +172,7 @@ class JoinRequirements :
 		bans = await BanWatch().fetchBanCount(self.member.id)
 		if bans and bans > 0 :
 			self.status = True
-			self.reason = f"User has {bans} ban(s) recorded in banwatch."
+			self.reason = f"User has {bans} ban(s) recorded in BanWatch."
 
 		return False
 

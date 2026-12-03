@@ -72,7 +72,7 @@ finally :
 	drop_database(engine.url)
 ```
 
-Banwatch tests run on MySQL. It doesn't refuse the drop the same way, but `engine.dispose()` there is still correct and harmless.
+BanWatch tests run on MySQL. It doesn't refuse the drop the same way, but `engine.dispose()` there is still correct and harmless.
 
 ## Postgres server settings (64 GB server)
 
