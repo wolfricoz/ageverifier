@@ -15,6 +15,7 @@ from classes.access import AccessControl
 from classes.ageroles import change_age_roles
 from classes.blacklist import blacklist_check
 from classes.dashboard.Servers import Servers
+from classes.dashboard.Users import erase_website_account
 from classes.devguild import dev_guild_only
 from classes.encryption import Encryption
 from classes.lobby.Clean import clean_lobby
@@ -162,6 +163,7 @@ class Tasks(commands.Cog) :
 			# count stuck at 1 after the first record and the guard never matched again -
 			# every remaining entry was skipped and the GDPR purge silently did nothing.
 			await self.purge_record(entry, "GDPR Removal (30 days passed)")
+			await erase_website_account(entry)
 			count += 1
 		logging.info(f"Finished checking all GDPR expired entries, total removed: {count}")
 

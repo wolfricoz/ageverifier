@@ -1,4 +1,6 @@
 """Checks the users invite info when they join and logs it"""
+import asyncio
+import io
 import os
 
 import discord
@@ -8,6 +10,7 @@ from discord_py_utilities.messages import send_response
 
 from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
+from classes.gdpr_export import build_export
 from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
 from databases.transactions.DobAccessLogTransactions import DobAccessLogTransactions
 from databases.transactions.MemberNoteTransactions import MemberNoteTransactions
@@ -105,16 +108,23 @@ If you want to continue, please confirm your request."""
 		if len(verified_in) > 600 :
 			verified_in = verified_in[:600].rsplit(", ", 1)[0] + f" and more ({len(verified_names)} in total)"
 
+		# Everything, as a file: the summary below is what fits in one message.
+		export = await asyncio.to_thread(build_export, interaction.user.id)
+		export_file = discord.File(io.BytesIO(export.encode()), filename=f"ageverifier-data-{interaction.user.id}.txt") if export else None
+
 		await interaction.user.send(f"**__User Data Request__**"
 		                            f"\nUser: {interaction.user.mention}({interaction.user.id})"
 		                            f"\ndate of birth (decrypted): {Encryption().decrypt(user_data.date_of_birth) if user_data.date_of_birth is not None else 'Not set'}"
 		                            f"\nLast server: {user_data.server if user_data.server is not None else 'Not set'}"
 		                            f"\nVerified in: {verified_in}"
 		                            f"\nID Verified: {'Yes' if id_verified and id_verified.idverified else 'No'}"
+		                            f"\nOn the ID check list: {'Yes' if id_verified and id_verified.idcheck else 'No'}"
 		                            f"\nPending removal: {f'Yes, scheduled for on or shortly after {removal_date}' if removal_date else 'No'}"
 		                            f"{notes_line}"
 		                            f"\nDate of birth lookups through our API (last year): {DobAccessLogTransactions().count_for_user(interaction.user.id)}"
-		                            f"\n\n-# Note: All personal data is encrypted and stored securely. If you have any questions or concerns please contact the developer `ricostryker` or join our [support server]({invite}) and open a ticket.")
+		                            f"\n\nThe attached file has everything AgeVerifier stores about you, including join history and ID check details."
+		                            f"\n\n-# Note: All personal data is encrypted and stored securely. If you have any questions or concerns please contact the developer `ricostryker` or join our [support server]({invite}) and open a ticket.",
+		                            file=export_file)
 
 		await send_response(interaction, "Your data will be sent to you through DM..", ephemeral=True)
 
