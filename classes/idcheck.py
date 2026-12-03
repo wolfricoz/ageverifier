@@ -23,7 +23,7 @@ from views.buttons.idsubmitbutton import IdSubmitButton
 
 
 class IdCheck(ABC) :
-	STAFF_UNREACHABLE_MESSAGE = ("Ageverifier is missing permissions in this server, so your submission could not be sent to the staff. "
+	STAFF_UNREACHABLE_MESSAGE = ("AgeVerifier is missing permissions in this server, so your submission could not be sent to the staff. "
 	                             "The staff have been told; please try again later.")
 
 
@@ -304,7 +304,7 @@ class IdCheck(ABC) :
 		except discord.Forbidden :
 			# Has the permission, so the member's top role is at or above the bot's.
 			await PermissionNotice.notify(guild, missing=["kick_members"],
-			                              purpose=f"auto-kick {member.name}, whose highest role is above Ageverifier's")
+			                              purpose=f"auto-kick {member.name}, whose highest role is above AgeVerifier's")
 			return
 		logging.info(f"[Autokick] Kicked {member}({member.id}) from {guild.name}({guild.id}) for discrepancy: {discrepancy}")
 		await channel.send(f"[Autokick] {staff_message}")

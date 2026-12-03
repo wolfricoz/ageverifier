@@ -53,7 +53,7 @@ async def auto_setup(request: Request, guildid: int) :
 	# Checked here so the dashboard gets the answer; the notice tells staff in Discord too.
 	if missing := check_missing_guild_permissions(guild, ConfigSetup.AUTO_SETUP_PERMISSIONS) :
 		await PermissionNotice.notify(guild, missing=missing, purpose="run auto setup from the dashboard", throttle=False)
-		return {"error"   : f"Ageverifier is missing permissions in {guild.name}: {', '.join(humanize_permission(perm) for perm in missing)}",
+		return {"error"   : f"AgeVerifier is missing permissions in {guild.name}: {', '.join(humanize_permission(perm) for perm in missing)}",
 		        "missing" : [describe_permission(perm) for perm in missing]}
 	Queue().add(ConfigSetup().api_auto_setup(guild))
 	ConfigData().load_guild(guildid)

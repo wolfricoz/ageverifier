@@ -147,7 +147,7 @@ class ApprovalButtons(discord.ui.View) :
 			                    'The bot has restarted and the data of this button is missing. Please use the command.',
 			                    ephemeral=True)
 			return
-		await send_response(interaction, "User approval queue'd, please wait for ageverifier to process the user.",
+		await send_response(interaction, "User approval queue'd, please wait for AgeVerifier to process the user.",
 		                    ephemeral=True)
 		# Share this with the age commands
 		try :

@@ -28,9 +28,9 @@ class OnboardingLayout(discord.ui.LayoutView) :
 		discord.ui.TextDisplay(
 
 
-			content="""## Thank you for inviting ageverifier! Let's get you started.
+			content="""## Thank you for inviting AgeVerifier! Let's get you started.
 			
-To get started with ageverifier there are a few ways to setup the bot:
+To get started with AgeVerifier there are a few ways to setup the bot:
 1. Automatic Setup, this will setup the bot with the default settings, and create the required channels and roles for you. (Recommended for most servers)
 2. Manual Setup (on discord), this will allow you to configure the bot manually using the `/config`
 3. Dashboard Setup, this will allow you to configure the bot using the web dashboard. (recommended for easier manual setup)

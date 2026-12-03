@@ -48,7 +48,7 @@ dashboard) to get the default. The verification button label can only be changed
 | **Verification Button Label**      | 💎 The text on the verification button itself. Maximum 80 characters (Discord's limit). No placeholders.                                          | `Start Age Verification!`                                       | 💎 Premium |
 | **Website Verification Message**   | The reply members get when they press the verify button and your server uses website verification. Only they see it.                             | `This server uses our online verification system. …`            | Free       |
 | **Verification Reminder Message**  | The DM members get when they left the website verification unfinished. Only sent when the 💎 premium verification reminder is on.                 | `You opened the age verification page for **{server}** but …`   | Free       |
-| **ID Verification Message**        | Your own instructions for members asked to verify with ID, added under Ageverifier's instructions in the ID verification DM. Those always stay, because they explain how the ID is handled. | Not set | Free |
+| **ID Verification Message**        | Your own instructions for members asked to verify with ID, added under AgeVerifier's instructions in the ID verification DM. Those always stay, because they explain how the ID is handled. | Not set | Free |
 | **ID Note Code**                   | The code members write on the note next to their ID, so staff know the photo was taken for your server. Up to 50 characters.                     | `{server_word}{year}`                                           | Free       |
 
 Set them with `/config messages`, or on the dashboard's Messages page, which shows a preview of each message.
@@ -80,7 +80,7 @@ in many servers.
   DMs only, post a verify button in the lobby with `/lobby button`; members with closed DMs get the message in the lobby
   as usual. Lobby clean-up only finds members whose join message was posted in the lobby.
 - **Verification Completed Message:** members with closed DMs don't get the DM.
-- **Server Leave Message:** the member who left gets it by DM if they still share a server with Ageverifier. Your leave
+- **Server Leave Message:** the member who left gets it by DM if they still share a server with AgeVerifier. Your leave
   log keeps recording every leave.
 
 ---

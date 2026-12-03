@@ -91,7 +91,7 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 	if dry_run:
 		info_message = "[NOTICE] Ran in dry mode: No user have been kicked or messages have been removed.\n"
 	if skipped:
-		info_message += f"[NOTICE] Skipped {' and '.join(skipped)}: Ageverifier is missing permissions. Staff were sent a notice with the fix.\n"
+		info_message += f"[NOTICE] Skipped {' and '.join(skipped)}: AgeVerifier is missing permissions. Staff were sent a notice with the fix.\n"
 	await send_to_channel(mod_lobby, kicked_users, count_messages, info_message)
 
 

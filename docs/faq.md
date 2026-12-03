@@ -37,7 +37,7 @@ This is a safety feature, not a bug. The **Age Log** and **Reverify Age Log** ch
 ## Verifying members
 
 **A member says the date-of-birth form won't accept their entry.**
-The default format is **`MM/DD/YYYY`** but using the buttons they can choose their own format (and the dashboard takes their regional format automatically!). If you do any of the commands using ageverifier you have to submit them in `mm/dd/yyyy`.
+The default format is **`MM/DD/YYYY`** but using the buttons they can choose their own format (and the dashboard takes their regional format automatically!). If you do any of the commands using AgeVerifier you have to submit them in `mm/dd/yyyy`.
 
 **A member was kicked for an age/date-of-birth "discrepancy" — what does that mean?**
 The age they typed didn't match the date of birth they entered during verification. If **Autokick On Discrepancy** is enabled, the bot removes them automatically with a message explaining the mismatch and inviting them to appeal to your staff. If it was a genuine typo, you can let them retry.
@@ -49,7 +49,7 @@ Servers can set a short wait between verification attempts to prevent spam. They
 Discord can take up to ~30 minutes to sync a newly changed avatar. Ask them to wait, then rejoin/retry.
 
 **A member is already verified in another server — do they need to redo it?**
-The system may recognize them and check that the date of birth they give is consistent with what's on record. They should always provide the same, accurate date. If the user has ID verified in the past then they no longer need to input their details again because ageverifier will do so automatically.
+The system may recognize them and check that the date of birth they give is consistent with what's on record. They should always provide the same, accurate date. If the user has ID verified in the past then they no longer need to input their details again because AgeVerifier will do so automatically.
 
 **Online/presence-based join checks (Require Active Presence, Filter Web-Only Accounts) aren't doing anything.**
 Those rely on the **Presence Intent**, which is separate from server permissions. If it isn't enabled for the bot, those two checks are skipped while everything else keeps working. Please inform the Devs that you're having issues!

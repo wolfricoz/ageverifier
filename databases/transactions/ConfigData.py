@@ -277,7 +277,7 @@ class ConfigData(metaclass=Singleton) :
 				await asyncio.sleep(attempts)
 		if channel is None :
 			await self._notify_owner(guild, f"unfetchable-channel:{channel_type}",
-			                         f"ageverifier could not fetch the `{channel_type}` channel with id {channel_id} in {guild.name}, please verify it exists and is accessible by the bot. If it does then discord may be having issues.")
+			                         f"AgeVerifier could not fetch the `{channel_type}` channel with id {channel_id} in {guild.name}, please verify it exists and is accessible by the bot. If it does then discord may be having issues.")
 			return None
 		return channel
 

@@ -151,11 +151,11 @@ def _forbidden_message(channel) -> str:
 	if isinstance(channel, (discord.abc.GuildChannel, discord.Thread)):
 		missing = check_missing_channel_permissions(channel, default_channel_perms(channel))
 	if missing:
-		return (f"Ageverifier is missing permissions in #{channel.name}: "
-		        f"{', '.join(humanize_permission(perm) for perm in missing)}. Enable them for the **Ageverifier** "
+		return (f"AgeVerifier is missing permissions in #{channel.name}: "
+		        f"{', '.join(humanize_permission(perm) for perm in missing)}. Enable them for the **AgeVerifier** "
 		        f"role in the channel's permissions, then run the command again.\nGuide: <{AGEVERIFIER_PERMISSIONS_DOCS}>")
-	return ("Discord refused this action: Ageverifier is missing a server permission, or its role is below a role it "
-	        "needs to change. Run `/config permissioncheck` to see what's missing, and drag the **Ageverifier** role "
+	return ("Discord refused this action: AgeVerifier is missing a server permission, or its role is below a role it "
+	        "needs to change. Run `/config permissioncheck` to see what's missing, and drag the **AgeVerifier** role "
 	        f"above the roles it gives out (**Server Settings → Roles**).\nGuide: <{AGEVERIFIER_PERMISSIONS_DOCS}>")
 
 
