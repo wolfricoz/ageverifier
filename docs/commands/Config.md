@@ -72,7 +72,7 @@ Every message can use these placeholders: `{user}` (the member's mention), `{use
 > Choose whether the join, verification completed or leave message is posted in its channel (the default), sent to the member's DMs, or both.
 - `server_join_message`: the DM links to your lobby, because the verify button doesn't work in DMs. With DMs only, post a verify button in the lobby with `/lobby button`; members with closed DMs get the message in the lobby as usual.
 - `verification_completed_message`: members with closed DMs don't get the DM.
-- `server_leave_message`: the member who left gets the DM if they still share a server with Ageverifier. Your leave log keeps recording leaves.
+- `server_leave_message`: the member who left gets the DM if they still share a server with AgeVerifier. Your leave log keeps recording leaves.
 
 **Permissions:**
 - You'll need the `Manage Server` permission to use this command.

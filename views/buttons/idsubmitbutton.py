@@ -48,7 +48,7 @@ class IdSubmitButton(discord.ui.View) :
 	* Include a handwritten note in the same image with your username, the text For ID verification, and the current date (YYYY-MM-DD).
 	* Send the redacted ID image and the note together in one message.
 	
-	By providing your ID, you consent to ageverifier storing it for a maximum of 7 days.
+	By providing your ID, you consent to AgeVerifier storing it for a maximum of 7 days.
 	""")
 		except TimeoutError:
 			await send_response(interaction, "You did not respond in time. Please try again.", ephemeral=True)

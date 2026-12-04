@@ -123,9 +123,9 @@ class VerificationProcess :
 		except (discord.Forbidden, NoPermissionException) :
 			# The member can't fix this, so tell staff and give the member a message about what happens next.
 			await PermissionNotice.notify(self.guild, channel=self.mod_channel, purpose="post the approval message")
-			self.error = ("Ageverifier is missing permissions in this server, so your verification could not be sent to the staff. "
+			self.error = ("AgeVerifier is missing permissions in this server, so your verification could not be sent to the staff. "
 			              "The staff have been told; please try again later.")
-			logging.warning(f"Ageverifier is missing permissions to process a verification in {self.guild.id}.")
+			logging.warning(f"AgeVerifier is missing permissions to process a verification in {self.guild.id}.")
 			return self.error
 		except VerificationNotSetUp as e :
 			# Staff haven't set the channels verification needs; the member can't fix that.
@@ -134,12 +134,12 @@ class VerificationProcess :
 			logging.info(f"Verification in {self.guild.id} is not set up, missing: {e.missing}")
 			return self.error
 		except discord.NotFound :
-			self.error = "Ageverifier could not fetch one of the channels, please use `/config view` and check if the channels still exist, and if ageverifier has permissions to view them."
-			logging.warning(f"Ageverifier could not fetch one of the channels, please use `/config view` and check if the channels still exist, and if ageverifier has permissions to view them.")
+			self.error = "AgeVerifier could not fetch one of the channels, please use `/config view` and check if the channels still exist, and if AgeVerifier has permissions to view them."
+			logging.warning(f"AgeVerifier could not fetch one of the channels, please use `/config view` and check if the channels still exist, and if AgeVerifier has permissions to view them.")
 			return self.error
 
 		except ValueError:
-			self.error = "Ageverifier could not read your date of birth. Please enter it as mm/dd/yyyy (dd/mm/yyyy also works when the day is 13 or higher)."
+			self.error = "AgeVerifier could not read your date of birth. Please enter it as mm/dd/yyyy (dd/mm/yyyy also works when the day is 13 or higher)."
 			return self.error
 
 		except Exception as e :

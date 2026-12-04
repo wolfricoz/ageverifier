@@ -77,7 +77,7 @@ async def add_join_roles(member) -> bool:
 		await member.add_roles(*roles)
 		return True
 	except discord.Forbidden :
-		# Manage Roles is off, or a join role sits above Ageverifier's; the notice's hierarchy step covers the second.
+		# Manage Roles is off, or a join role sits above AgeVerifier's; the notice's hierarchy step covers the second.
 		await PermissionNotice.notify(member.guild, missing=["manage_roles"],
 		                              purpose="give new members the roles set as server_join_role")
 		return False
