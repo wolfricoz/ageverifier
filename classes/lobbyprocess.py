@@ -116,7 +116,7 @@ class LobbyProcess :
 
 		viewers = [member for member in channel.members if member.bot is False]
 		if len(viewers) > 20:
-			await send_message(channel, f"[SECURITY NOTICE] More than 20 non-bot users have access to the lobby log channel. Ageverifier will not log verifications here to protect user privacy. Please reduce the number of users with access to under 20 to re-enable logging.")
+			await send_message(channel, f"[SECURITY NOTICE] More than 20 non-bot users have access to the lobby log channel. AgeVerifier will not log verifications here to protect user privacy. Please reduce the number of users with access to under 20 to re-enable logging.")
 			return
 
 

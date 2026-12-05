@@ -93,7 +93,7 @@ class PermissionNotice :
 			location = f"channel **#{channel.name}** in **{guild.name}**"
 
 		embed = discord.Embed(
-			title=f"⚠️ {guild.me.display_name if guild.me else 'Ageverifier'} is missing permissions",
+			title=f"⚠️ {guild.me.display_name if guild.me else 'AgeVerifier'} is missing permissions",
 			colour=discord.Colour.orange(),
 		)
 		# set_author puts the server name + icon at the very top of the embed as a second signal.
@@ -114,8 +114,8 @@ class PermissionNotice :
 		# Tailor the fix steps to whether this is a channel-level or role-level problem.
 		# Only these depend on the role order; Manage Server or Manage Channels never do.
 		needs_hierarchy = any(p in ("manage_roles", "kick_members") for p in missing)
-		# Name the role staff will actually see in the list; test and white-label bots aren't called "Ageverifier".
-		role_name = guild.self_role.name if guild.self_role else "Ageverifier"
+		# Name the role staff will actually see in the list; test and white-label bots aren't called "AgeVerifier".
+		role_name = guild.self_role.name if guild.self_role else "AgeVerifier"
 		channel_perms = [perm for perm in missing if perm not in SERVER_ONLY_PERMISSIONS]
 		server_only = [perm for perm in missing if perm in SERVER_ONLY_PERMISSIONS]
 		steps = []
@@ -149,7 +149,7 @@ class PermissionNotice :
 		embed.add_field(
 			name="📖 Guides",
 			value=(
-				f"• [Ageverifier permissions guide]({AGEVERIFIER_PERMISSIONS_DOCS})\n"
+				f"• [AgeVerifier permissions guide]({AGEVERIFIER_PERMISSIONS_DOCS})\n"
 				f"• [Discord: setting up permissions]({DISCORD_PERMISSIONS_DOCS})"
 			),
 			inline=False,
@@ -171,7 +171,7 @@ class PermissionNotice :
 		"""A view with link buttons to the docs. Link buttons render even when the target is
 		missing embed_links, so the guides stay reachable in the worst case."""
 		view = discord.ui.View()
-		view.add_item(discord.ui.Button(label="Ageverifier: Permissions", style=discord.ButtonStyle.link,
+		view.add_item(discord.ui.Button(label="AgeVerifier: Permissions", style=discord.ButtonStyle.link,
 		                                url=AGEVERIFIER_PERMISSIONS_DOCS))
 		view.add_item(discord.ui.Button(label="Discord: Permissions Help", style=discord.ButtonStyle.link,
 		                                url=DISCORD_PERMISSIONS_DOCS))
@@ -240,10 +240,10 @@ class PermissionNotice :
 				location_text = guild.name
 			perms_text = ', '.join(humanize_permission(p) for p in missing)
 			fallback = (
-				f"⚠️ **Ageverifier is missing permissions in {location_text}**\n"
+				f"⚠️ **AgeVerifier is missing permissions in {location_text}**\n"
 				f"Missing: {perms_text}"
 				+ (f" — needed so I can {purpose}" if purpose else "") + "\n"
-				f"How to fix: enable these for the **{guild.self_role.name if guild.self_role else 'Ageverifier'}** role (**Server Settings → Roles**, "
+				f"How to fix: enable these for the **{guild.self_role.name if guild.self_role else 'AgeVerifier'}** role (**Server Settings → Roles**, "
 				f"or the channel's permissions), then trigger the action again.\n"
 				f"Guide: <{AGEVERIFIER_PERMISSIONS_DOCS}>"
 			)

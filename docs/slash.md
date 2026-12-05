@@ -7,7 +7,7 @@ nav_order: 3
 <!--suppress HtmlDeprecatedAttribute -->
 <h1 align="center">Slash guide</h1>
 
-Ageverifier uses slash commands to execute commands, this is a new feature discord has added to their bot api. This
+AgeVerifier uses slash commands to execute commands, this is a new feature discord has added to their bot api. This
 allows
 us to have a more interactive experience with the bot, and allows us to have more control over the commands.
 

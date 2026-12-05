@@ -25,9 +25,9 @@ from views.buttons.websitebutton import WebsiteButton
 # Shown under every verify button. No date format here: the website uses the browser's date picker,
 # and Discord accepts DD/MM/YYYY too when the day makes it unambiguous.
 GDPR_DISCLOSURE = ("-# GDPR AND INFORMATION USE DISCLOSURE: By entering your birth date and age, you consent to having this "
-                   "information about you stored by Age Verifier and used to verify that you are the age that you say you are, "
+                   "information about you stored by AgeVerifier and used to verify that you are the age that you say you are, "
                    "including sharing to relevant parties for age verification. This information will be stored for a maximum "
-                   "of 1 year if you are no longer in a server using Ageverifier.")
+                   "of 1 year if you are no longer in a server using AgeVerifier.")
 
 
 def get_verification_button_label(guild_id: int = None) -> str :
@@ -115,7 +115,7 @@ class VerifyButton(discord.ui.View) :
 			modlobby = interaction.guild.get_channel_or_thread(
 				ConfigData().get_key_int_or_zero(interaction.guild.id, "approval_channel"))
 			if modlobby is None :
-				await send_response(interaction, "Ageverifier can't find this server's Approval channel (`approval_channel`). Please let the server staff know.",
+				await send_response(interaction, "AgeVerifier can't find this server's Approval channel (`approval_channel`). Please let the server staff know.",
 				                    ephemeral=True)
 				logging.info(f"{interaction.guild.name} has an approval_channel that can't be found.")
 				return False

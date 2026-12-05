@@ -290,7 +290,7 @@ class ConfigSetup :
 						# This is where the verification approval happens.
 						# This channel should be hidden from the users.
 						channel = await self.create_channel(guild, category, "lobby-moderation",
-						                                    "This channel is where you approve your users and receive age-verifier related information. This channel should never be public.")
+						                                    "This channel is where you approve your users and receive AgeVerifier-related information. This channel should never be public.")
 					# await self.add_roles_to_channel(channel, roles)
 
 					case "verification_failure_log" :
@@ -463,8 +463,8 @@ class ConfigSetup :
 			if channel is None :
 				return None
 			reports = [
-				("-# Make sure ageverifier has the right permissions to operate", self.create_permission_channels_embed),
-				("-# Make sure ageverifier has the right permissions to assign roles", self.create_permission_roles_embed),
+				("-# Make sure AgeVerifier has the right permissions to operate", self.create_permission_channels_embed),
+				("-# Make sure AgeVerifier has the right permissions to assign roles", self.create_permission_roles_embed),
 			]
 			for text, build in reports :
 				embed = await build(guild)
@@ -497,12 +497,12 @@ class ConfigSetup :
 	# Shown under the embeds and on the dashboard, so both tell staff the same thing.
 	# Only the steps for the problems the check found are shown, so an unset channel isn't sent to the permission settings.
 	CHANNEL_PERMISSION_STEPS = [
-		"Open the channel → **Edit Channel → Permissions**, add the **Ageverifier** role, and enable the missing permissions.",
-		"Or grant them server-wide: **Server Settings → Roles → Ageverifier**.",
+		"Open the channel → **Edit Channel → Permissions**, add the **AgeVerifier** role, and enable the missing permissions.",
+		"Or grant them server-wide: **Server Settings → Roles → AgeVerifier**.",
 	]
 	CHANNEL_NOT_SET_STEP = "Set the channels marked *Required, not set* with `/config channels`."
-	ROLE_MANAGE_ROLES_STEP = "Enable **Manage Roles** for the **Ageverifier** role in **Server Settings → Roles → Ageverifier**."
-	ROLE_ABOVE_BOT_STEP = "Drag the **Ageverifier** role **above** every role it needs to assign — a bot can only manage roles below its own."
+	ROLE_MANAGE_ROLES_STEP = "Enable **Manage Roles** for the **AgeVerifier** role in **Server Settings → Roles → AgeVerifier**."
+	ROLE_ABOVE_BOT_STEP = "Drag the **AgeVerifier** role **above** every role it needs to assign — a bot can only manage roles below its own."
 	ROLE_NOT_SET_STEP = "Set the roles marked *Required, not set* with `/config roles`."
 	ROLE_NOT_FOUND_STEP = "The roles marked *Unable to retrieve role* no longer exist in this server. Set a replacement with `/config roles`."
 	RERUN_STEP = "Re-run this check afterwards to confirm everything is green."

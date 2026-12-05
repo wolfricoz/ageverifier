@@ -88,7 +88,7 @@ class ApprovalButtons(discord.ui.View) :
 			"Staff Notes"            : staff_notes,
 			"Date of Birth"          : self.dob if whitelisted and legacy_message is False else None,
 			"Age"                    : self.age if legacy_message is False else None,
-			"Banwatch Bans"          : await BanWatch().fetchBanCount(user.id) if show_bans else None,  # Potentially premium?
+			"BanWatch Bans"          : await BanWatch().fetchBanCount(user.id) if show_bans else None,  # Potentially premium?
 			"Joined at"              : user.joined_at.strftime("%m/%d/%Y %I:%M %p") if show_joined_at else None,
 			"Created at"             : user.created_at.strftime("%m/%d/%Y") if show_created_at else None,
 			"Previous Verifications" : previous_guilds,  # Potentially premium?
@@ -147,7 +147,7 @@ class ApprovalButtons(discord.ui.View) :
 			                    'The bot has restarted and the data of this button is missing. Please use the command.',
 			                    ephemeral=True)
 			return
-		await send_response(interaction, "User approval queue'd, please wait for ageverifier to process the user.",
+		await send_response(interaction, "User approval queue'd, please wait for AgeVerifier to process the user.",
 		                    ephemeral=True)
 		# Share this with the age commands
 		try :
