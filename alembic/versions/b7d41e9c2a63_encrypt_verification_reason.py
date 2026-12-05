@@ -8,7 +8,7 @@ already a token is left alone, so the upgrade is safe to run again.
 Needs the bot's KEY in the environment, like the bot itself.
 
 Revision ID: b7d41e9c2a63
-Revises: 3e6a9c1f7b52
+Revises: a7c3e9f1d2b4
 Create Date: 2026-12-03 00:00:00.000000
 
 """
@@ -20,7 +20,7 @@ from cryptography.fernet import InvalidToken
 
 # revision identifiers, used by Alembic.
 revision: str = 'b7d41e9c2a63'
-down_revision: Union[str, None] = '3e6a9c1f7b52'
+down_revision: Union[str, None] = 'a7c3e9f1d2b4'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
