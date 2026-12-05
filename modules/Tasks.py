@@ -220,9 +220,8 @@ class Tasks(commands.Cog) :
 		count = 0
 		total = len(self.bot.guilds)
 
-		devroom = self.bot.get_channel(self.bot.DEV)
 		for guild in self.bot.guilds :
-			await blacklist_check(guild, devroom)
+			await blacklist_check(guild, self.bot)
 			await asyncio.sleep(0)
 			if count % 10 == 0 :
 				logging.info(f"updating active servers: processed {count}/{total} guilds so far.")

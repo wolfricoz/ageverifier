@@ -1,10 +1,10 @@
 import logging
-import os
 
 import discord
 from discord_py_utilities.messages import send_message, send_response
 
 from classes.AgeCalculations import AgeCalculations
+from classes.devroom import notify_audit
 from classes.lobbyprocess import LobbyProcess
 from classes.support.queue import Queue
 from classes.verification.inform import notify_verified
@@ -26,9 +26,6 @@ async def verify(user: discord.Member, interaction: discord.Interaction, dob: st
 	VerificationTransactions().idverify_update(user.id, dob, interaction.guild.name, server=interaction.guild.name,
 	                                           guild_id=interaction.guild.id)
 	age = AgeCalculations.dob_to_age(dob)
-	dev_log = interaction.client.get_channel(int(os.getenv("DEV")))
-	if dev_log is None:
-		dev_log = await interaction.client.fetch_channel(int(os.getenv("DEV", 1022319186950758472)))
 	id_message = f"**USER ID VERIFICATION**\n**ID VERIFIED BY:** {interaction.user}\n"
 	await notify_verified(interaction.client, interaction.guild, user)
 
@@ -41,9 +38,9 @@ async def verify(user: discord.Member, interaction: discord.Interaction, dob: st
 		return None
 
 	await LobbyProcess.approve_user(interaction.guild, user, dob, age, interaction.user.name, idverify=True, reverify=reverify)
-	if not dev_log:
-		return None
-	await send_message(dev_log, f"{user.global_name} ({user.id}) has been ID verified by {interaction.user} in {interaction.guild.name}!")
+	# Links a user to a server and an ID check, so staff-only AUDIT, never the public #status.
+	await notify_audit(interaction.client,
+	                   f"{user.global_name} ({user.id}) has been ID verified by {interaction.user} in {interaction.guild.name}!")
 	return None
 
 

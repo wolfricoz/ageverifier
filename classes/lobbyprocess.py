@@ -1,6 +1,5 @@
 import datetime
 import logging
-import os
 import re
 
 import discord
@@ -11,6 +10,7 @@ from discord_py_utilities.permissions import find_first_accessible_text_channel
 
 from classes.AgeCalculations import AgeCalculations
 from classes.ageroles import change_age_roles
+from classes.devroom import notify_audit
 from classes.messagedestination import send_dm, sends_to_channel, sends_to_dm
 from classes.permissions_notice import PermissionNotice
 from classes.support.queue import Queue
@@ -251,12 +251,12 @@ class LobbyProcess :
 			age_log = find_first_accessible_text_channel(interaction.guild)
 			await send_message(age_log, f"Could not find age log channel, using {age_log.mention} instead. Please set one up with `/config channels`")
 			return
-		dev_channel = interaction.client.get_channel(int(os.getenv('DEV')))
 		dob_field = ""
 		if check_whitelist(interaction.guild.id) :
 			dob_field = f"DOB: {dob}\n"
-		Queue().add(send_message(dev_channel,
-		                   f"{userid}'s dob {operation} in {interaction.guild.name} by {interaction.user.name}. {f'Reason: {reason}' if reason else ''}"), 0)
+		# Links a user to a server and its staff, so staff-only AUDIT, never the public #status.
+		Queue().add(notify_audit(interaction.client,
+		                         f"{userid}'s dob {operation} in {interaction.guild.name} by {interaction.user.name}. {f'Reason: {reason}' if reason else ''}"), 0)
 		message = await send_message(age_log, f"USER {operation.upper()}\n"
 		                                    f"{dob_field}"
 		                                    f"UID: {userid}\n"

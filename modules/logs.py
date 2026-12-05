@@ -30,6 +30,7 @@ from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
 from dotenv import load_dotenv
 
+from classes.devroom import notify_audit
 from databases.exceptions.KeyNotFound import KeyNotFound
 
 load_dotenv('.env')
@@ -228,24 +229,22 @@ class Logging(commands.Cog):
 			return sentry_sdk.capture_exception(error)
 
 	# ============================================================
-	async def _notify_dev(self, header: str, event_id: Optional[str], tb: str) -> None:
-		"""Posts an error to the DEV channel with a Sentry reference (or file fallback)."""
-		channel = self.bot.get_channel(self.bot.DEV)
-		if channel is None:
+	async def _notify_audit(self, header: str, event_id: Optional[str], tb: str) -> None:
+		"""Posts an error to the staff-only AUDIT channel with a Sentry reference (or file fallback).
+
+		The header names the server, the user and their command arguments, so it must never go to the
+		public DEV (#status) channel.
+		"""
+		if event_id:
+			reference = f"\nSentry event: `{event_id}`"
+			if SENTRY_URL:
+				reference += f"\n{SENTRY_URL}{event_id}"
+			await notify_audit(self.bot, f"{header}{reference}")
 			return
-		try:
-			if event_id:
-				reference = f"\nSentry event: `{event_id}`"
-				if SENTRY_URL:
-					reference += f"\n{SENTRY_URL}{event_id}"
-				await channel.send(f"{header}{reference}")
-			else:
-				# Sentry not configured / capture failed: fall back to a traceback file
-				# built in memory (no shared error.txt on disk, no race).
-				attachment = discord.File(io.BytesIO(tb.encode("utf-8")), "error.txt")
-				await channel.send(header, file=attachment)
-		except Exception as e:
-			logging.error(e)
+		# Sentry not configured / capture failed: fall back to a traceback file
+		# built in memory (no shared error.txt on disk, no race).
+		attachment = discord.File(io.BytesIO(tb.encode("utf-8")), "error.txt")
+		await notify_audit(self.bot, header, file=attachment)
 
 	# ============================================================
 	@commands.Cog.listener("on_command_error")
@@ -260,7 +259,7 @@ class Logging(commands.Cog):
 		if isinstance(error, commands.MemberNotFound):
 			return await ctx.send("Member not found")
 
-		# Unexpected -> Sentry + DEV channel
+		# Unexpected -> Sentry + AUDIT channel
 		guild = ctx.guild
 		command_name = ctx.command.name if ctx.command else "unknown"
 		guild_label = f"{guild.name} {guild.id}" if guild else f"DM {ctx.author.id}"
@@ -268,7 +267,7 @@ class Logging(commands.Cog):
 		                         command_name=command_name, arguments="")
 		logger.warning(f"\n{guild_label} {command_name}: {error}")
 		header = f"{guild_label}: {ctx.author}: {command_name}"
-		await self._notify_dev(header, event_id, traceback.format_exc())
+		await self._notify_audit(header, event_id, traceback.format_exc())
 
 	# ============================================================
 	def cog_load(self):
@@ -322,7 +321,7 @@ class Logging(commands.Cog):
 		if user_message is not None:
 			return await self.on_fail_message(interaction, user_message)
 
-		# Unexpected -> Sentry + DEV channel + user notice.
+		# Unexpected -> Sentry + AUDIT channel + user notice.
 		guild = interaction.guild
 		command_name = interaction.command.name if interaction.command else "unknown"
 		guild_label = f"{guild.name} {guild.id}" if guild else f"DM {interaction.user.id}"
@@ -333,9 +332,9 @@ class Logging(commands.Cog):
 		logger.warning(
 			f"\n{guild_label} {command_name} with arguments {arguments}: {tb}")
 
-		# The user comes before the DEV channel. _capture() is synchronous (it hands the
+		# The user comes before the AUDIT channel. _capture() is synchronous (it hands the
 		# event to Sentry's background transport) so the ref is already available here,
-		# while _notify_dev uploads a file - awaiting that first parks the user's notice
+		# while _notify_audit uploads a file - awaiting that first parks the user's notice
 		# behind a slow round trip, and loses it outright if the bot restarts in between.
 		notice = f"Command failed: {error} \nreport this to Rico"
 		if event_id:
@@ -344,7 +343,7 @@ class Logging(commands.Cog):
 
 		header = (f"{guild_label}: {interaction.user}: {command_name} "
 		          f"with arguments {arguments}")
-		await self._notify_dev(header, event_id, tb)
+		await self._notify_audit(header, event_id, tb)
 
 	# ============================================================
 	@commands.Cog.listener(name='on_command')

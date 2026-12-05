@@ -1,4 +1,3 @@
-import os
 
 import discord
 from discord import app_commands
@@ -6,6 +5,7 @@ from discord.ext import commands
 from discord_py_utilities.messages import send_message, send_response
 
 from classes.access import AccessControl
+from classes.devroom import notify_audit
 from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
 from classes.idcheck import IdCheck
@@ -109,12 +109,11 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 		await confirmation.wait()
 		if not confirmation.confirmed :
 			return
-		dev_channel = interaction.client.get_channel(int(os.getenv('DEV')))
 		if VerificationTransactions().set_idcheck_to_false(user.id, server=interaction.guild.name) is False :
 			await interaction.followup.send(f"Can't find entry: <@{user.id}>", ephemeral=True)
 			return
 		await interaction.followup.send(f"Deleted entry: <@{user.id}>", ephemeral=True)
-		Queue().add(send_message(dev_channel,
+		Queue().add(notify_audit(interaction.client,
 		                         f"{interaction.user.name} in {interaction.guild.name} removed id check for {user.global_name}"),
 		            0)
 
