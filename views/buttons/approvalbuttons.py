@@ -13,9 +13,11 @@ from classes.encryption import Encryption
 from classes.idcheck import IdCheck
 from classes.lobbyprocess import LobbyProcess
 from classes.membernotes import format_notes
+from classes.verification.idlistnotice import notify_added_to_id_list
 from classes.whitelist import check_whitelist
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.enums.loggedmessagetype import LoggedMessageType
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.ButtonTransactions import LobbyDataTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.DenialReasonTransactions import DenialReasonTransactions
@@ -26,6 +28,24 @@ from databases.transactions.VerificationTransactions import VerificationTransact
 from resources.data.config_variables import APPROVAL_NOTES_SHOWN
 from views.modals.inputmodal import send_modal
 from views.select.denialreasonselect import DenialReasonView
+
+
+def approval_ping(role_ids) -> str :
+	"""The text that pings every APPROVAL_PING_ROLE on a new approval, or "" when none is set.
+	The key is a list key, but a raw id (str or int) from an older cache is accepted too."""
+	if role_ids is None :
+		return ""
+	if not isinstance(role_ids, list) :
+		role_ids = [role_ids]
+	mentions = []
+	for role_id in role_ids :
+		try :
+			mentions.append(f"<@&{int(role_id)}>")
+		except (TypeError, ValueError) :
+			logging.warning(f"Skipping non-numeric approval ping role {role_id!r}")
+	if not mentions :
+		return ""
+	return f"{' '.join(mentions)} a new verification has been submitted"
 
 
 class ApprovalButtons(discord.ui.View) :
@@ -56,7 +76,7 @@ class ApprovalButtons(discord.ui.View) :
 
 		# loading the config, since some settings are used multiple times we do it here to prevent the same call being made multiple times
 
-		approval_ping_role: int | None = ConfigData().get_key_or_none(guild.id, "approval_ping_role")
+		approval_ping_roles = ConfigData().get_key_or_none(guild.id, "approval_ping_role")
 		legacy_message: bool = ConfigData().get_toggle(guild.id, "legacy_message", default="DISABLED")
 		show_previous_servers: bool = ConfigData().get_toggle(guild.id, "show_previous_servers",
 		                                                      default="ENABLED")
@@ -106,10 +126,7 @@ class ApprovalButtons(discord.ui.View) :
 			                     "DISABLED")).upper() == "ENABLED" else "You can modify this embed with `/config approval_toggles`",
 		                      color=discord.Color.green())
 
-		# create the ping if set
-		ping = ""
-		if approval_ping_role is not None :
-			ping = f"<@&{approval_ping_role}> a new verification has been submitted"
+		ping = approval_ping(approval_ping_roles)
 
 		embed.set_footer(text=footer)
 		try :
@@ -152,6 +169,9 @@ class ApprovalButtons(discord.ui.View) :
 		# Share this with the age commands
 		try :
 			await LobbyProcess.approve_user(interaction.guild, self.user, self.dob, self.age, interaction.user.name)
+		except PendingRemoval as e :
+			# followup, not send_response: the interaction is answered, and the fallback would post publicly.
+			await interaction.followup.send(e.staff_message(self.user.mention), ephemeral=True)
 		except discord.NotFound :
 			await send_response(interaction, "User not found, please manually add them to the database.", ephemeral=True)
 
@@ -211,9 +231,9 @@ class ApprovalButtons(discord.ui.View) :
 			                    'The bot has restarted and the data of this button is missing. Please manually report user to admins',
 			                    ephemeral=True)
 		await send_response(interaction, 'User flagged for manual ID.', ephemeral=True)
-		VerificationTransactions().set_idcheck_to_true(self.user.id,
-		                                               f"manually flagged by {interaction.user.name} with reason: {reason}",
-		                                               server=interaction.guild.name)
+		flag_reason = f"manually flagged by {interaction.user.name} with reason: {reason}"
+		if VerificationTransactions().set_idcheck_to_true(self.user.id, flag_reason, server=interaction.guild.name) :
+			await notify_added_to_id_list(self.user, interaction.guild.name, flag_reason)
 		JoinHistoryTransactions().update(self.user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
 		await IdCheck.send_id_log(interaction.guild, self.user, reason, interaction.client)
 		await interaction.message.edit(view=self)

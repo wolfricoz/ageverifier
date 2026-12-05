@@ -9,6 +9,7 @@ from discord_py_utilities.permissions import check_missing_guild_permissions
 
 from classes.gdpr import pending_removal_date
 from classes.permissions_notice import PermissionNotice
+from classes.verification.idlistnotice import notify_added_to_id_list
 from classes.verification.inform import notify_agecheck
 from databases.current import IdVerification
 from databases.enums.joinhistorystatus import JoinHistoryStatus
@@ -88,7 +89,9 @@ class IdCheck(ABC) :
 			                    ephemeral=True)
 			lobbymod = interaction.guild.get_channel_or_thread(
 				ConfigData().get_key_int_or_zero(interaction.guild.id, "approval_channel"))
-			await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}\n" + message.get('channel-message', "Message not found."))
+			debug_message = await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}\n" + message.get('channel-message', "Message not found."))
+			# Tracked for GDPR removal: the content carries the raw date of birth.
+			LoggedMessageTransactions().track(debug_message, interaction.user.id, LoggedMessageType.APPROVAL)
 			await IdCheck.auto_kick(interaction.user, m_key, interaction.guild, channel, message.get('channel-message', "Message not found."))
 
 			return
@@ -181,8 +184,10 @@ class IdCheck(ABC) :
 			                                     "There was an issue with the age and date of birth you provided. Please try again."))
 			lobbymod = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "approval_channel"))
 			if lobbymod :
-				await lobbymod.send(
+				debug_message = await lobbymod.send(
 					f"Lobby Debug] Age: {age} dob {dob} userid: {user.mention}\n" + message.get('channel-message'))
+				# Tracked for GDPR removal: the content carries the raw date of birth.
+				LoggedMessageTransactions().track(debug_message, user.id, LoggedMessageType.APPROVAL)
 			return
 
 		if verify_button :
@@ -220,13 +225,9 @@ class IdCheck(ABC) :
 	@staticmethod
 	@abstractmethod
 	async def add_check(user, guild, message) :
-
-		VerificationTransactions().set_idcheck_to_true(
-			user.id,
-			f"{datetime.datetime.now(datetime.timezone.utc).strftime('%m/%d/%Y')}: {message}",
-			server=guild.name
-
-		)
+		reason = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%m/%d/%Y')}: {message}"
+		if VerificationTransactions().set_idcheck_to_true(user.id, reason, server=guild.name) :
+			await notify_added_to_id_list(user, guild.name, reason)
 
 	@staticmethod
 	@abstractmethod

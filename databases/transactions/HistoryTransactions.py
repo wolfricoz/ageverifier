@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime
 
-from sqlalchemy import Select, desc, text
+from sqlalchemy import Select, Update, desc, text
 
 from databases.current import JoinHistory
 from databases.enums.joinhistorystatus import JoinHistoryStatus
@@ -262,3 +262,30 @@ limit 5;
 			result = session.execute(text("UPDATE join_history set uid = :id where created_date < now() - INTERVAL '90 DAYS' and uid <> :id"), {'id': uid})
 			self.commit(session)
 			return result
+
+	def get_expired_log_links(self, days: int, limit: int) -> list[JoinHistory] :
+		"""Rows older than `days` that still point at a lobby-log message.
+
+		After 90 days a row is unlinked from the user but keeps message_id for the lobby cleanup;
+		at `days` the retention task deletes that message and clears the link, which leaves the
+		row anonymous. Oldest first, so a capped run works through the backlog in order.
+		"""
+		if not isinstance(days, int) or days <= 0 :
+			raise ValueError("days must be a positive integer")
+		with self.createsession() as session :
+			return session.scalars(
+				Select(JoinHistory)
+				.where(JoinHistory.message_id.is_not(None),
+				       JoinHistory.created_date < text("now() - INTERVAL '1 day' * :days").bindparams(days=days))
+				.order_by(JoinHistory.created_date)
+				.limit(limit)
+			).all()
+
+	def clear_message_ids(self, ids: list[int]) -> int :
+		"""Clears message_id on the given rows; returns how many changed."""
+		if not ids :
+			return 0
+		with self.createsession() as session :
+			result = session.execute(Update(JoinHistory).where(JoinHistory.id.in_(ids)).values(message_id=None))
+			self.commit(session)
+			return result.rowcount

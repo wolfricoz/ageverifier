@@ -59,6 +59,11 @@ class LoggedMessageTransactions(DatabaseTransactions) :
 			logging.info(f"[LoggedMessage] Removed {result.rowcount} tracked messages for {user_id}")
 			return result.rowcount
 
+	def get_by_message(self, message_id: int) -> LoggedMessage | None :
+		"""The tracked row for one Discord message, or None if it was never tracked."""
+		with self.createsession() as session :
+			return session.scalar(Select(LoggedMessage).where(LoggedMessage.message == message_id).limit(1))
+
 	def delete_message(self, message_id: int) -> None :
 		"""Drops a single tracked row, for when its message is gone."""
 		with self.createsession() as session :

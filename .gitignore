@@ -32,3 +32,5 @@
 __pycache__/
 *.pyc
 
+# GDPR compliance pack: internal, never committed (the repo is public).
+/compliance/

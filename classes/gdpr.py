@@ -31,10 +31,11 @@ def pending_removal_date(user_id: int) -> str | None :
 
 
 async def confirm_removal_cancellation(interaction: discord.Interaction) -> tuple[bool, discord.Interaction] :
-	"""Asks a user with a pending removal whether verifying should cancel it.
+	"""Asks a user with a pending removal whether verifying should cancel it, and cancels it if so.
 
-	Storing a date of birth again clears deleted_at, which silently undoes the user's own
-	erasure request, so we make them say yes to that first.
+	Storing a date of birth again would undo the user's own erasure request, so we make them say
+	yes to that first. Staff can't approve someone with a pending removal (PendingRemoval), so
+	this yes is the only way a removal is cancelled.
 
 	Returns (proceed, interaction). The returned interaction is the one the rest of the flow
 	must respond on: confirming consumes the original, and send_response's already-responded
@@ -49,7 +50,7 @@ async def confirm_removal_cancellation(interaction: discord.Interaction) -> tupl
 		interaction,
 		f"{interaction.user.mention} You have asked for your data to be removed. It is scheduled to be "
 		f"permanently deleted on or shortly after {removal_date}.\n\n"
-		f"Verifying here stores your date of birth again, which **cancels that removal**. "
+		f"Continuing **cancels that removal now**, and verifying stores your date of birth again. "
 		f"Do you want to continue?",
 		cancelled_message="Cancelled. Your data removal is still scheduled and nothing new was stored.",
 		save_interaction=True,
@@ -67,5 +68,8 @@ async def confirm_removal_cancellation(interaction: discord.Interaction) -> tupl
 	except discord.HTTPException :
 		pass
 
+	# Cancelled here, on the member's own yes, rather than when the date of birth is stored: staff
+	# approvals refuse while a removal is pending, so a manual review would otherwise never go through.
+	UserTransactions().cancel_removal(interaction.user.id)
 	logging.info(f"[GDPR] {interaction.user.id} chose to cancel their pending removal by verifying.")
 	return True, view.interaction or interaction

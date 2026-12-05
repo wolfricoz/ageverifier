@@ -12,13 +12,15 @@ class LoggedMessageType(enum.Enum) :
 	"""Verification entry in age_log, or reverify_age_log for a reverification."""
 
 	APPROVAL = "APPROVAL"
-	"""Approval request in approval_channel, carrying the age and (on whitelisted guilds) the dob."""
+	"""Approval request in approval_channel, carrying the age and (on whitelisted guilds) the dob.
+	Also the "Lobby Debug" discrepancy notes posted there, which carry the raw dob."""
 
 	ID_CHECK = "ID_CHECK"
 	"""ID check post in verification_failure_log."""
 
 	AGE_LOG = "AGE_LOG"
-	"""Staff-driven add/update/delete entry written to age_log by the database commands."""
+	"""Staff-driven add/update/delete entry written to age_log by the database commands, and the
+	confirmation echoed in the channel the command ran in."""
 
 	def __str__(self) :
 		return self.value
