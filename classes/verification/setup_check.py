@@ -39,7 +39,7 @@ def describe_setting(key: str) -> str :
 def member_message(missing: list[str]) -> str :
 	"""What the member sees: what is wrong and that it is not on them to fix."""
 	titles = ", ".join(describe_setting(key) for key in missing)
-	return (f"This server hasn't finished setting up Ageverifier (not set: {titles}), so your verification "
+	return (f"This server hasn't finished setting up AgeVerifier (not set: {titles}), so your verification "
 	        f"can't be processed yet. The staff have been told; please try again later.")
 
 
@@ -55,7 +55,7 @@ async def notify_staff(guild: discord.Guild, missing: list[str]) -> bool :
 		if not PermissionNotice._should_send(guild.id, f"setup:{','.join(sorted(missing))}") :
 			return False
 		titles = "\n".join(f"- {describe_setting(key)}" for key in missing)
-		message = (f"⚠️ **Ageverifier is not fully set up in {guild.name}**\n"
+		message = (f"⚠️ **AgeVerifier is not fully set up in {guild.name}**\n"
 		           f"A member just tried to verify, but these settings are missing:\n{titles}\n"
 		           f"Members can't verify until they are set. Set them with `/config channels` or on the dashboard.")
 

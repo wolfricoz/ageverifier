@@ -66,7 +66,7 @@ class ReVerifyButton(discord.ui.View) :
 			modlobby = interaction.guild.get_channel_or_thread(
 				ConfigData().get_key_int_or_zero(interaction.guild.id, "approval_channel"))
 			if modlobby is None :
-				await send_response(interaction, "Ageverifier can't find this server's Approval channel (`approval_channel`). Please let the server staff know.",
+				await send_response(interaction, "AgeVerifier can't find this server's Approval channel (`approval_channel`). Please let the server staff know.",
 				                    ephemeral=True)
 				logging.info(f"{interaction.guild.name} has an approval_channel that can't be found.")
 				return False

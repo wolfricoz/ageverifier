@@ -40,7 +40,7 @@ class FakeGuild :
 		self.name = "Audit guild"
 		self.channels = {channel.id : channel for channel in channels or []}
 		self.roles = {role.id : role for role in roles or []}
-		self.me = FakeMe(FakeRole(1, "Ageverifier", 10), manage_roles)
+		self.me = FakeMe(FakeRole(1, "AgeVerifier", 10), manage_roles)
 
 	def get_channel_or_thread(self, channel_id) :
 		return self.channels.get(channel_id)

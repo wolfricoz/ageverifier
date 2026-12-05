@@ -43,7 +43,7 @@ for your inspection.
 
 # Step One: Id Verification
 
-The very first step of being whitelisted is being ID verified by the developer (ricostryker) of Ageverifier, why? This
+The very first step of being whitelisted is being ID verified by the developer (ricostryker) of AgeVerifier, why? This
 is to give you a feel how to handle ID verification and because if you ask someone else to ID verify; you must be
 willing to do so yourself. Being asked to ID verify is a big request that comes with a lot of legal strings attached and
 by doing it **correctly** you can do so safely.
@@ -82,9 +82,9 @@ Here is my ID as an example: {image}
 When asking a user you should give them the reason, an easily to follow list of instructions, a mention that they may
 decline to verify - because the user may decline to do so (and you then may deny them access)
 
-# Review your rights and Ageverifiers rights while whitelisted
+# Review your rights and AgeVerifier's rights while whitelisted
 
-While being whitelisted by Ageverifier, we give you the express rights to:
+While being whitelisted by AgeVerifier, we give you the express rights to:
 
 * View date of births for verification reasons.
 * View/Update/Add/Delete data from the AgeVerifier database to ensure that the data collected is correct.
@@ -100,7 +100,7 @@ While being whitelisted by Ageverifier, we give you the express rights to:
   within appropriate staff channels.
 - **Restricted Access**: Higher-level staff (e.g., admins, senior moderators) may have access to more detailed data,
   while lower-level staff (e.g., trial moderators) should have access only to what is necessary for their role.
-- **No External Sharing**: Information should not be shared outside of the server except with authorised age-verifier
+- **No External Sharing**: Information should not be shared outside of the server except with authorised AgeVerifier
   staff for the purposes of seeking support for correction of mis-information. If another server makes a request to
   confirm the age of a shared user you are only permitted to confirm a users age and not their date of birth.
 

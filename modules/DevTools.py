@@ -87,7 +87,7 @@ class DevTools(commands.GroupCog, name="dev", description="A set of commands for
 		supportguild = bot.get_guild(int(os.getenv('SUPPORTGUILD')))
 		channel = find_first_accessible_text_channel(supportguild)
 		support_invite = await create_invite(channel)
-		announcement = (f"## AGE VERIFIER ANNOUNCEMENT"
+		announcement = (f"## AgeVerifier Announcement"
 		                f"\n{message}"
 		                f"\n-# You can join our support server by [clicking here to join]({support_invite}). If you have any questions, errors or concerns, please open a ticket in the support server.")
 
@@ -100,7 +100,7 @@ class DevTools(commands.GroupCog, name="dev", description="A set of commands for
 			except Exception as e :
 				try :
 					await guild.owner.send(
-						f"Age Verifier could not send the announcement to your approval channel in {guild.name}, please check the channel settings. You can set your approval channel with: ```/config channels key:approval_channel action:set value:```")
+						f"AgeVerifier could not send the announcement to your approval channel in {guild.name}, please check the channel settings. You can set your approval channel with: ```/config channels key:approval_channel action:set value:```")
 					await guild.owner.send(announcement)
 				except Exception as e :
 					await interaction.channel.send(f"Error sending to {guild}({guild.owner}): {e}")

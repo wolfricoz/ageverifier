@@ -183,7 +183,7 @@ async def on_ready() :
 	await Configer.create_bot_config()
 	Queue().add(bot.tree.sync(), 2)
 	Queue().add(sync_dev_guild(bot), 2)
-	Queue().add(devroom.send(f"AgeVerifier is in {len(bot.guilds)} guilds. Ageverifier {VERSION}"), 2)
+	Queue().add(devroom.send(f"AgeVerifier is in {len(bot.guilds)} guilds. AgeVerifier {VERSION}"), 2)
 	logging.info(f"Commands synced, start up done! Connected to {len(bot.guilds)} guilds and {bot.shard_count} shards.")
 	logging.info("Loaded routers: " + ", ".join(routers))
 
@@ -195,11 +195,11 @@ async def on_ready() :
 async def on_guild_join(guild) :
 	# adds user to database
 	devroom = bot.get_channel(bot.DEV)
-	await devroom.send(f"Ageverifier is now in {len(bot.guilds)}! It just joined:"
+	await devroom.send(f"AgeVerifier is now in {len(bot.guilds)}! It just joined:"
 	                   f"\nGuild: `{guild}({guild.id})`"
 	                   f"\nOwner: `{guild.owner}({guild.owner_id})`"
 	                   f"\nMember count: {guild.member_count}"
-	                   f"\n\nThank you for choosing Ageverifier to keep your server safe.")
+	                   f"\n\nThank you for choosing AgeVerifier to keep your server safe.")
 	if await blacklist_check(guild, devroom) :
 		await guild.owner.send("This server is blacklisted. If this is a mistake then please contact the developer.")
 		return

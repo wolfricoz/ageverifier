@@ -15,7 +15,7 @@ from project.data import VERSION
 # ============================================================
 # Bot-specific settings. This cog is shared between ageverifier, banwatch and thread-weaver;
 # everything below the next divider is identical in each bot, only this block differs.
-BOT_NAME = "Age Verifier"
+BOT_NAME = "AgeVerifier"
 DOCS_URL = "https://wolfricoz.github.io/ageverifier/"
 PRIVACY_URL = "https://wolfricoz.github.io/ageverifier/privacypolicy"
 CONTACT_EMAIL = "rico@strykerdevelopment.com"

@@ -13,7 +13,7 @@ class HelpLayout(discord.ui.LayoutView) :
 	"""This is the 2.0 embed layout for onboarding messages."""
 	content = (
 		"## AgeVerifier Configuration Guide\n\n"
-		"Welcome to Age-Verifier! This guide will walk you through setting up the bot on your server. "
+		"Welcome to AgeVerifier! This guide will walk you through setting up the bot on your server. "
 		"For the easiest experience, we recommend using our dashboard\n\n"
 		"### Quick Start: Automatic Setup\n"
 		"The fastest way to get started is with the automatic setup command. This will create the necessary channels and roles for you.\n"

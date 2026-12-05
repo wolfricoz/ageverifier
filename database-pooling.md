@@ -52,7 +52,7 @@ Remove the `from sqlalchemy.pool import NullPool` import if nothing else uses it
 With a pool, a session that is never closed keeps its connection checked out until garbage collection, and enough of those exhaust the pool. Look for:
 
 - `createsession()` / `sessionmanager()` / `Session()` used outside a `with` block. Fine only if every path closes it; ageverifier's `commit()` closes the session in `finally`.
-- **A second session opened inside a first one.** Ageverifier's `ServerTransactions.add` did `session = self.createsession()` inside `with self.createsession() as session:`. Nothing leaked, since both were closed, but each new guild held two connections, and the outer one sat idle in a transaction. The fix was to reuse the outer session.
+- **A second session opened inside a first one.** AgeVerifier's `ServerTransactions.add` did `session = self.createsession()` inside `with self.createsession() as session:`. Nothing leaked, since both were closed, but each new guild held two connections, and the outer one sat idle in a transaction. The fix was to reuse the outer session.
 - Sessions stored on singletons or other long-lived objects. A `sessionmaker` on a singleton is fine; a session on one is not.
 
 Search with:
