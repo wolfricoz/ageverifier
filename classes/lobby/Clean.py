@@ -67,17 +67,25 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 			if message.author != bot.user and isinstance(message.author, discord.Member) and message.author.guild_permissions.manage_messages :
 				continue
 			user = message.mentions[0]
-			if isinstance(user, discord.Member) and user.guild_permissions.manage_messages :
+			# Look the member up now: the mention says who the message was about, not whether they are still here.
+			member = guild.get_member(user.id)
+			if member and member.guild_permissions.manage_messages :
 				continue
 			count_messages += 1
-			display_name = user.global_name or user.name
-			if display_name and display_name not in kicked_users:
-				kicked_users.append(display_name)
+			# An old message only means the member waited that long if they joined before it. Someone who left
+			# and rejoined still has the old welcome message from their first join, and was kicked on it.
+			# joined_at can be None (Discord doesn't always send it); without it we can't tell, so don't kick.
+			waited_too_long = member is not None and member.joined_at is not None and member.joined_at <= removal_date
+			if waited_too_long :
+				display_name = member.global_name or member.name
+				if display_name and display_name not in kicked_users:
+					kicked_users.append(display_name)
 			if not DEBUG :
-				if kick:
-					Queue().add(user.send(removal_message), 0)
-					if isinstance(user, discord.Member) :
-						Queue().add(user.kick(reason=f"In lobby for more than {plural(days, 'day')}"), 0)
+				# Only DM the members actually removed; someone who already left was never removed by us.
+				if kick and waited_too_long :
+					Queue().add(member.send(removal_message), 0)
+					Queue().add(member.kick(reason=f"In lobby for more than {plural(days, 'day')}"), 0)
+				# The message is stale either way, so it goes; otherwise every daily run would look at it again.
 				count_messages += await clean_messages([message], clean)
 		except Exception as e:
 			logging.error(f"[clean-up] {guild.name}: {e}")

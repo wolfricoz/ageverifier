@@ -32,6 +32,7 @@
 - **Internal:** a weekly developer stats report posts on Sundays (`/dev stats_report` posts it on demand), and the RMRbot approvals and advertisements tables moved into this repo's migrations.
 
 ### Fixed
+- **Lobby cleanup kicked members who had just rejoined.** The automatic cleanup judged inactivity by the age of the lobby message that mentions a member, so someone who left and came back was kicked on the welcome message from their first join, sometimes a day after rejoining. It now only kicks members who joined before the cleanup cutoff and are still in the server, and only those get the removal DM; the stale message is still removed (`classes/lobby/Clean.py`).
 - **Removing a config value** (`/config messages … action:Remove`, clearing a channel or role in manual setup) looked the key up in lower case while it is stored in upper case, so nothing was removed, and the bot kept using its cached value even when a row was removed. Both are fixed in `ConfigTransactions.config_unique_remove`.
 - **Website verification link reuse.** Pressing the verify button again now hands back the member's unfinished link instead of creating a new one every time.
 - **Website verification link ownership.** A website verification submitted on a link that belongs to another member or server is rejected before anything is processed: no verification runs, no ID is sent to staff, and the link stays open for its owner.

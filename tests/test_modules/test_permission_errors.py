@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
@@ -58,11 +59,12 @@ class TestAutoKick(unittest.TestCase) :
 
 
 class TestCleanLobby(unittest.TestCase) :
-	def clean(self, channel_missing=(), guild_missing=()) :
+	def clean(self, channel_missing=(), guild_missing=(), joined_days_ago=30, in_server=True) :
 		bot = MagicMock()
 		bot.user = MagicMock(spec=discord.Member, bot=True)
-		waiting = MagicMock(spec=discord.Member, global_name="waiting")
+		waiting = MagicMock(spec=discord.Member, global_name="waiting", id=1)
 		waiting.guild_permissions.manage_messages = False
+		waiting.joined_at = None if joined_days_ago is None else datetime.now(tz=UTC) - timedelta(days=joined_days_ago)
 		message = MagicMock(author=bot.user, mentions=[waiting])
 
 		async def history(**kwargs) :
@@ -71,6 +73,7 @@ class TestCleanLobby(unittest.TestCase) :
 		lobby = MagicMock(history=history)
 		guild = MagicMock(id=GUILD_ID)
 		guild.get_channel_or_thread.return_value = lobby
+		guild.get_member.return_value = waiting if in_server else None
 		config = MagicMock()
 		config.get_key_int_or_zero.return_value = 7
 		queue = MagicMock()
@@ -118,6 +121,28 @@ class TestCleanLobby(unittest.TestCase) :
 		waiting.kick.assert_called_once()
 		self.assertEqual(queue.add.call_count, 2)  # removal DM and kick only
 		self.assertIn("Skipped message removal", report.await_args.args[3])
+
+	def test_keeps_a_member_who_rejoined_after_the_old_message(self) :
+		# The lobby message is 7+ days old, but it is from an earlier join; they came back 2 days ago.
+		waiting, queue, notify, report = self.clean(joined_days_ago=2)
+
+		waiting.kick.assert_not_called()
+		waiting.send.assert_not_called()
+		self.assertEqual(queue.add.call_count, 1)  # only the stale message is removed
+		self.assertEqual(report.await_args.args[1], [])
+
+	def test_keeps_a_member_without_a_join_date(self) :
+		waiting, queue, notify, report = self.clean(joined_days_ago=None)
+
+		waiting.kick.assert_not_called()
+		waiting.send.assert_not_called()
+
+	def test_does_not_dm_someone_who_already_left(self) :
+		waiting, queue, notify, report = self.clean(in_server=False)
+
+		waiting.kick.assert_not_called()
+		waiting.send.assert_not_called()
+		self.assertEqual(queue.add.call_count, 1)  # only the stale message is removed
 
 
 class TestVerifiedWelcome(unittest.TestCase) :
