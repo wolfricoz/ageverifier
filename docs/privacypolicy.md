@@ -6,7 +6,7 @@ nav_order: 13
 
 <h1 style="text-align: center">Privacy Policy</h1>
 
-_Last Updated: 10/10/2026_
+_Last Updated: 13/12/2026_
 
 # Introduction
 This privacy policy outlines how AgeVerifier ("we," "our," or "us") collects, uses, and protects your (the end user) personal data when you interact with the AgeVerifier bot. By using AgeVerifier, you agree to the terms and conditions of this policy.
@@ -87,6 +87,16 @@ In such cases, staff from that server will advise on what is required to resolve
 
 For clarity, **AgeVerifier does not store the legal documentation provided in its database**. Only your date of birth and a conditional flag indicating that the user’s age has been verified via ID will be retained. This process ensures that user privacy is respected while maintaining the integrity of our age verification system.
 
+### The ID Check List
+A guild's staff can put a user on AgeVerifier's ID check list, and AgeVerifier can add a user to it automatically after a discrepancy. While a user is on the list, every guild using AgeVerifier asks them to verify by ID.
+
+- **You are told:** when you are added, AgeVerifier sends you a direct message with the guild that added you and the reason it gave.
+- **Who sees the reason:** the staff of every guild using AgeVerifier that you join while you are on the list. A reason added after a discrepancy can contain the dates of birth involved.
+- **How it is stored:** the reason is encrypted in our database, and it is included in `/gdpr data`.
+- **How to get off the list:** verify your age by ID with the staff of the guild that added you. If you think it is a mistake, explain this to that guild's owner and ask them to remove the entry, or contact our support guild.
+
+Guild staff are asked to keep reasons factual, and to leave out accusations and health details.
+
 ### How ID Images Are Handled During Review
 While an ID is waiting for review, the image is kept in one place only: a message from AgeVerifier in the user's own Discord direct messages, which serves as the user's private copy of what they submitted. IDs submitted through our website are first re-encoded to remove hidden data such as location and camera details, and our website does not keep a copy.
 
@@ -129,7 +139,9 @@ Data generated from temporary interactions with the verification infrastructure 
 - **Diagnostic Logs:** AgeVerifier keeps technical log files of the commands it runs and the errors it encounters, which can include Discord usernames and IDs. When a guild removes AgeVerifier within 7 days of adding it, after using at least one command, the log entries that mention that guild are copied into a separate file so we can find out what went wrong. These files are permanently erased after **90 days**. Because they are stored per guild rather than per user, they are not removed by `/gdpr removal`; to have your details removed from them sooner, contact us as described under *How to Make These Requests?*.
 
 ### Historical Analytical Metrics
-- **Join History Logs:** Relational records tracking user guild join histories are retained for analytical purposes but undergo **irreversible anonymization** after 90 days. During this process, individual user identification markers (`uid`) are unlinked and mapped permanently to a generic anonymous system identifier. This allows member guilds to preserve non-identifiable, aggregate server historical statistics without tracking individual user behavior over time.
+- **Join History Logs:** Records of which guilds a user joined and how their verification went are kept for guild statistics. After **90 days**, the user's Discord ID is removed from the record and replaced with a generic anonymous identifier. The message AgeVerifier posted about that join in the guild's lobby log channel stays in that channel, under the guild's control, until AgeVerifier deletes it after **one year**; from then on, the record only holds the guild, the outcome and the dates.
+- **Date of Birth Lookups:** When our website reads a user's date of birth from AgeVerifier, we record whose date of birth was read, who viewed it, where the request came from and when, but not the date of birth itself. These records are permanently erased after **one year**, and `/gdpr data` shows how many there are.
+- **Website Accounts:** A website account created by logging in to our website with Discord is permanently erased after **one year** without a login or use of its API key. This does not apply to the owner of a guild that uses one of our bots, to an account with a subscription, or to our own staff. A website account is also erased when a `/gdpr removal` completes; for an account with a subscription, the account itself is kept for billing, and everything else is erased.
 
 ### Core Verification Profiles
 - **Inactivity Deletion:** User profile verification records (containing the linked Discord ID and Date of Birth) are completely and permanently erased from the active database after **one year of continuous absence or inactivity** across all member guilds utilizing AgeVerifier.
@@ -150,10 +162,20 @@ The one automated refusal is the VPN and proxy check: when it is confident that 
 ## How We Store and Protect Your Data
 User data is transmitted between Discord and the AgeVerifier bot over encrypted connections (TLS) and is stored in a database local to the AgeVerifier bot.
 
-Dates of birth are encrypted at rest, and are decrypted only when needed to carry out the verification purposes described in this policy. IP addresses and device fingerprints are never written to the verification database in readable form; only the one-way hashes described above are stored, so the underlying values are not present in that database or in any backup of it.
+Dates of birth and ID check list reasons are encrypted at rest, and are decrypted only when needed to carry out the verification purposes described in this policy. IP addresses and device fingerprints are never written to the verification database in readable form; only the one-way hashes described above are stored, so the underlying values are not present in that database or in any backup of it.
 
 ## Retention Policy
 User data is pruned from the database automatically after **one year of absence** on member guilds using AgeVerifier.
+
+## What Guild Staff Can See
+When you verify in a guild, AgeVerifier posts messages in that guild's own staff channels so its staff can approve you or follow up. Those channels belong to the guild, so the guild decides who can see them and how long messages stay there. What the staff see depends on how the verification went:
+
+- **A normal verification:** your Discord account and the outcome. Your date of birth is only shown in whitelisted guilds.
+- **A failed verification:** the date of birth you entered, so staff can tell a typo from a false date.
+- **A date of birth that doesn't match the one you gave before:** the date of birth you entered, the date of birth you gave earlier, and the name of the guild you gave it in.
+- **If you are on the ID check list:** the reason, as described under *The ID Check List*.
+
+AgeVerifier keeps track of every message it posts with a date of birth in it, and deletes them when you use `/gdpr removal`. It deletes its lobby log messages after one year.
 
 ## Whitelisted Guilds and Data Access
 Moderation teams from certain whitelisted guilds are granted access to specific data to assist in managing the AgeVerifier database. These guilds are carefully vetted and must adhere to the following guidelines:
@@ -168,10 +190,10 @@ Moderation teams from certain whitelisted guilds are granted access to specific 
 - Dates of birth are accessible only to the management team of the whitelisted guild.
 
 ### Accountability for Whitelisted Guilds
-Management teams of whitelisted guilds are trained and regularly inspected by AgeVerifier to ensure compliance. If a guild fails to adhere to these guidelines, it will lose its whitelisted status.
+Each guild is reviewed by AgeVerifier before it is whitelisted (see the Whitelisting page). If a guild fails to adhere to these guidelines, it will lose its whitelisted status.
 
 ## Rules Pertaining to Member Guilds
-Non-whitelisted guilds do not have the ability to access stored dates of birth provided from other member servers and may not directly edit date of birth in any cases.
+Non-whitelisted guilds cannot look up or edit stored dates of birth. They only see a date of birth that was given in another guild in the cases described under *What Guild Staff Can See*: a date of birth that doesn't match, and an ID check list reason.
 
 ## Data Sharing
 We do not share user personal data with third parties unless required by law or to comply with legal obligations. User personal data is strictly used for verification purposes within the AgeVerifier bot.
@@ -188,7 +210,7 @@ In accordance with the **General Data Protection Regulation (GDPR)**, users have
 - If a user believes that any of the data we hold is incorrect or incomplete, the user can request corrections to ensure accuracy.
 
 ### Data Deletion
-- Users have the right to request the deletion of that user’s personal data where applicable. Deleting a user's verification record also deletes the IP address hashes and device fingerprint hash stored with it.
+- Users have the right to request the deletion of that user’s personal data where applicable. Deleting a user's verification record also deletes the IP address hashes and device fingerprint hash stored with it, the ID check list entry and staff notes. A completed `/gdpr removal` also deletes the user's website account.
 
 ## Processing of Requests
 All requests will be responded to within **30 days** after submission in accordance with our retention policy and applicable legal obligations.
@@ -199,8 +221,8 @@ To make a request, you can:
 - Join our support guild.
 - Send an email to **rico@strykerdevelopment.com**.
 - Use the commands provided in a participating server running AgeVerifier:
-  - `/gdpr removal`: Can be utilized to request the removal of that user’s data.
-  - `/gdpr data`: Can be utilized to obtain a copy of the personal data we hold about the user.
+  - `/gdpr removal`: Can be utilized to request the removal of that user’s data. Your data is hidden straight away and permanently deleted after **30 days**; submitting your date of birth again before then cancels the removal, after asking you to confirm. The messages AgeVerifier tracked with your date of birth are deleted straight away. The guilds that verified you and that you are still in are told that your age is no longer confirmed, and no guild's staff can approve you while the removal is pending.
+  - `/gdpr data`: Can be utilized to obtain a copy of the personal data we hold about the user. AgeVerifier sends you a summary by direct message, with a text file of everything it stores about you: your verification record, your ID check list entry and its reason, the guilds that verified you, your join history, your IP address and device hashes with their dates, any verification in progress, timed roles, and the date of birth lookups. Staff notes and warnings are counted; to view their content, open a ticket in our support guild. Your website account is shown on your profile page on our website.
 
 For corrections of inaccurate data, please join our support guild and open a ticket for assistance.
 
