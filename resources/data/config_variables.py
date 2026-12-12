@@ -27,6 +27,16 @@ QUICK_LEAVE_RETENTION_DAYS = 90
 # carried for the full 365 day record retention.
 IP_RETENTION_DAYS = 30
 
+# Join history is unlinked from the user after 90 days but keeps the lobby-log message id for the lobby cleanup.
+# After LOBBY_LOG_RETENTION_DAYS the retention task deletes that message and clears the id, so the row becomes
+# anonymous. LOBBY_LOG_DELETES_PER_RUN caps each daily run, so the first run works through the backlog over
+# several days instead of firing thousands of deletes at Discord at once.
+LOBBY_LOG_RETENTION_DAYS = 365
+LOBBY_LOG_DELETES_PER_RUN = 500
+
+# Records of API reads of a decrypted date of birth (databases.current.DobAccessLog) are kept this long.
+DOB_ACCESS_LOG_RETENTION_DAYS = 365
+
 # Risk score shown on online verification approvals, see classes.verification.risk.
 # Each signal adds its points once; the total is capped at RISK_MAX. A device-only
 # alt scores lower than an IP alt because identical phone models can share a
@@ -133,7 +143,7 @@ rolechoices = {
 	"server_join_role"           : "These roles will be added to the user when they join the server and removed when they verify their age.",
 	"auto_update_excluded_roles" : "These roles are excluded from the automated age update system, ensuring the bot does not assign unnecessary roles to users.",
 	"reverification_role"        : "These roles are added to the user when they reverify their age.",
-	"approval_ping_role"         : "This role is pinged when a user successfully submits their verification and awaits approval. Not compatitable with the automatic mode."
+	"approval_ping_role"         : "These roles are pinged when a user successfully submits their verification and awaits approval. Not compatible with the automatic mode."
 }
 
 # Verification can't run without these; everything else in channelchoices and rolechoices is optional.
@@ -156,7 +166,7 @@ CONFIG_TITLES = {
 	"server_join_role"               : "Roles given on join (removed after verification)",
 	"auto_update_excluded_roles"     : "Roles excluded from automatic age updates",
 	"reverification_role"            : "Roles given after reverification",
-	"approval_ping_role"             : "Role pinged for new approvals",
+	"approval_ping_role"             : "Roles pinged for new approvals",
 }
 
 

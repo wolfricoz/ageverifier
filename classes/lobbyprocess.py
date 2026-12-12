@@ -31,6 +31,13 @@ class LobbyProcess :
 
 	@staticmethod
 	async def approve_user(guild: discord.Guild, user: discord.Member, dob: str, age: int, staff: str, idverify: bool = False, reverify: bool =False) :
+		"""Raises PendingRemoval, before anything is stored, if the user asked for their data to be removed.
+
+		A member who verifies again is asked first and the removal is cancelled when they confirm (see
+		classes.gdpr.confirm_removal_cancellation), so a removal still pending here means the approval
+		came from staff or from a verification that started before the request. Neither may undo it.
+		"""
+		UserTransactions().refuse_if_pending_removal(user.id)
 		# checks if user is on the id list
 		id_msg = ""
 		if await AgeCalculations.id_check(guild, user) :
@@ -262,7 +269,12 @@ class LobbyProcess :
 		                                    f"UID: {userid}\n"
 		                                    f"Entry updated by: {interaction.user.name}")
 		LoggedMessageTransactions().track(message, userid, LoggedMessageType.AGE_LOG)
-		Queue().add(send_message(interaction.channel, f"{operation} <@{userid}>({userid}) date of birth with dob: {dob}"))
+		# Sent directly rather than queued so the message can be tracked: it repeats the date of birth.
+		try :
+			echo = await send_message(interaction.channel, f"{operation} <@{userid}>({userid}) date of birth with dob: {dob}")
+			LoggedMessageTransactions().track(echo, userid, LoggedMessageType.AGE_LOG)
+		except (discord.HTTPException, NoPermissionException) as e :
+			logging.info(f"Could not post the age log confirmation in {interaction.guild.id}: {e}")
 
 
 

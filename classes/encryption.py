@@ -1,7 +1,7 @@
 import os
 import sys
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from dotenv import load_dotenv
 
 load_dotenv('.env')
@@ -38,3 +38,16 @@ class Encryption :
 			text = bytes.fromhex('67' + text[4 :]).decode('ascii')
 
 		return self.fernet.decrypt(text).decode()
+
+	def encrypt_token(self, text: str) -> str :
+		"""Encrypts the text and returns the raw Fernet token, without encrypt()'s str(bytes) wrapping."""
+		return self.fernet.encrypt(text.encode()).decode()
+
+	def decrypt_or_passthrough(self, text: str | None) -> str | None :
+		"""Decrypts a token; text that isn't one (a row written before its column was encrypted) comes back as is."""
+		if text is None :
+			return None
+		try :
+			return self.fernet.decrypt(text.encode()).decode()
+		except (InvalidToken, ValueError) :
+			return text

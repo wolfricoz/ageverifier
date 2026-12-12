@@ -7,6 +7,7 @@ from discord_py_utilities.messages import send_message, send_response
 from classes.gdpr import pending_removal_date
 from classes.support.queue import Queue
 from databases.exceptions.KeyNotFound import KeyNotFound
+from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.LoggedMessageTransactions import LoggedMessageTransactions
 from databases.transactions.UserTransactions import UserTransactions
@@ -32,32 +33,47 @@ class GDPRRemoval(discord.ui.View) :
 		                    f"-# Submitting your date of birth again before then will cancel the removal; we will ask you to confirm first.",
 		                    ephemeral=True)
 
-		embed = discord.Embed(
-			title="A user has requested data removal!",
-			description=f"{interaction.user.mention} has requested that all their data be removed from the bot. As a result, we can no longer guarantee their age. The bot will automatically remove their entries from your log channels."
-		)
-		embed.add_field(
-			name="What should I do?",
-			value="We strongly recommend returning the member to the lobby using `/lobby returnlobby` or removing them from your server."
-		)
-		embed.set_footer(text="GDPR Right to Erasure Request")
+		embed = self.notice_embed(interaction.user)
 		await self.disable_buttons(interaction)
 		tracked = await self.delete_tracked_messages(interaction)
 		scan_history = tracked == 0
 		if scan_history :
 			logging.info(f"[GDPR] No tracked messages for {interaction.user.id}, falling back to a history scan.")
-		for guild in interaction.client.guilds:
-			await asyncio.sleep(0)
-			if scan_history :
+		if scan_history :
+			for guild in interaction.client.guilds:
+				await asyncio.sleep(0)
 				await self.delete_lobby_entry(interaction, guild)
-			if interaction.user in guild.members:
-				try:
-					mod_lobby = guild.get_channel_or_thread(ConfigData().get_key_int(guild.id, "approval_channel"))
-					await send_message(mod_lobby, embed=embed)
-				except KeyNotFound:
-					pass
-				except discord.Forbidden:
-					await send_message(guild.owner, embed=embed)
+		for guild in self.notice_guilds(interaction.client, interaction.user.id) :
+			try:
+				mod_lobby = guild.get_channel_or_thread(ConfigData().get_key_int(guild.id, "approval_channel"))
+				await send_message(mod_lobby, embed=embed)
+			except KeyNotFound:
+				pass
+			except discord.Forbidden:
+				await send_message(guild.owner, embed=embed)
+
+	@staticmethod
+	def notice_embed(user: discord.abc.User) -> discord.Embed :
+		"""The notice for the servers that verified the member: a plain fact, no advice on what to do."""
+		return discord.Embed(
+			title="Age no longer confirmed",
+			description=f"{user.mention} asked AgeVerifier to delete their data, so their age is no longer confirmed. "
+			            f"The bot will remove their entries from your log channels."
+		)
+
+	@staticmethod
+	def notice_guilds(client: discord.Client, user_id: int) -> list[discord.Guild] :
+		"""The servers to tell about a removal: those that verified the member and that they are still in.
+
+		A server the member is merely in never had their age from us, so it has nothing to be told; a
+		server they have left has no member whose access depends on it.
+		"""
+		guilds = []
+		for verification in AgeVerificationTransactions().get_for_user(user_id) :
+			guild = client.get_guild(verification.guild)
+			if guild is not None and guild.get_member(user_id) is not None :
+				guilds.append(guild)
+		return guilds
 
 	async def disable_buttons(self, interaction, update=True,) :
 		"""disables buttons"""

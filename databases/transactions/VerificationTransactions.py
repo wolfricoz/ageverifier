@@ -80,6 +80,8 @@ class VerificationTransactions(DatabaseTransactions) :
 			UserTransactions().update_user_dob(userid, dob, guildname=guildname)
 
 	def idverify_update(self, userid, dob: str, guildname, idverified=True, server=None, guild_id: int = None) :
+		"""Raises PendingRemoval if the user asked for their data to be removed; staff can't undo that."""
+		UserTransactions().refuse_if_pending_removal(userid)
 		with self.createsession() as session :
 
 			userdata = session.scalar(Select(IdVerification).where(IdVerification.uid == userid))

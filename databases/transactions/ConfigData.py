@@ -17,7 +17,7 @@ from databases.transactions.ConfigTransactions import ConfigTransactions
 
 # Config keys that can be stored more than once per guild; they are cached as a list of ids.
 LIST_KEYS = ["VERIFICATION_REMOVE_ROLE", "RETURN_REMOVE_ROLE", "SERVER_JOIN_ROLE", "AUTO_UPDATE_EXCLUDED_ROLES",
-             "REVERIFICATION_ROLE"]
+             "REVERIFICATION_ROLE", "APPROVAL_PING_ROLE"]
 
 
 class ConfigData(metaclass=Singleton) :

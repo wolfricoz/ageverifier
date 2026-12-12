@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 import discord
 import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 from discord.ext import commands
 from discord_py_utilities.exceptions import NoChannelException, NoPermissionException
 from discord_py_utilities.invites import check_guild_invites
@@ -27,6 +28,7 @@ from classes.dashboard.Servers import Servers as DashServers
 from classes.jsonmaker import Configer
 from classes.onboarding import Onboarding
 from classes.permissions_notice import PermissionNotice
+from classes.sentry_privacy import SENTRY_OPTIONS, scrub_breadcrumb, scrub_event
 from classes.support import quickleaves
 from classes.support.queue import Queue
 from databases import current as db
@@ -87,19 +89,26 @@ SENTRY_IGNORED_EXCEPTIONS = (
 
 
 def _sentry_before_send(event, hint):
-	"""Drops user-setup faults (permissions/config) so only real bugs reach Sentry."""
+	"""Drops user-setup faults (permissions/config) so only real bugs reach Sentry, then scrubs the rest."""
 	exc_info = hint.get("exc_info")
 	if exc_info is not None and isinstance(exc_info[1], SENTRY_IGNORED_EXCEPTIONS):
 		return None
-	return event
+	return scrub_event(event, hint)
 
 
 # Sentry Integration
+# Dates of birth, ID check reasons and staff notes must not reach Sentry: see classes/sentry_privacy.py
+# before loosening any of this.
 sentry_sdk.init(
 	dsn=os.getenv("SENTRY_DSN"),
-	# Add data like request headers and IP for users,
-	# see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
-	send_default_pii=False,
+	# No user IPs, cookies or HTTP bodies.
+	**SENTRY_OPTIONS,
+	before_breadcrumb=scrub_breadcrumb,
+	integrations=[
+		# WARNING+ as breadcrumbs (the INFO stream names users and quotes command arguments), ERROR+ as
+		# issues, and nothing to Sentry Logs.
+		LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR, sentry_logs_level=None),
+	],
 	# Tags every issue with the running version and prod/dev, so the dashboard can
 	# filter and tell releases apart.
 	environment="development" if str(debug).upper() == "TRUE" else "production",

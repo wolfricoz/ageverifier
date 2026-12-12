@@ -15,13 +15,14 @@ from classes.access import AccessControl
 from classes.ageroles import change_age_roles
 from classes.blacklist import blacklist_check
 from classes.dashboard.Servers import Servers
+from classes.dashboard.Users import erase_website_account
 from classes.devguild import dev_guild_only
 from classes.encryption import Encryption
 from classes.lobby.Clean import clean_lobby
 from classes.lobby.Quarantine import release_expired
 from classes.permissions_notice import PermissionNotice
 from classes.support import quickleaves, weeklyreport
-from classes.support.RetentionPolicy import enforce_data_retention_policy
+from classes.support.RetentionPolicy import delete_old_lobby_logs, enforce_data_retention_policy
 from classes.support.queue import Queue
 from classes.verification.idmessages import expire_id_messages
 from classes.verification.reminders import send_abandoned_reminders
@@ -162,6 +163,7 @@ class Tasks(commands.Cog) :
 			# count stuck at 1 after the first record and the guard never matched again -
 			# every remaining entry was skipped and the GDPR purge silently did nothing.
 			await self.purge_record(entry, "GDPR Removal (30 days passed)")
+			await erase_website_account(entry)
 			count += 1
 		logging.info(f"Finished checking all GDPR expired entries, total removed: {count}")
 
@@ -339,6 +341,11 @@ class Tasks(commands.Cog) :
 	async def anonymize_data(self) :
 		logging.info("Starting data anonymization.")
 		enforce_data_retention_policy()
+		try :
+			await delete_old_lobby_logs(self.bot)
+		except Exception as e :
+			# A failing run must not stop the rest of the retention work; tomorrow's run picks the rows up again.
+			logging.error(f"Lobby log retention failed: {e}", exc_info=True)
 		logging.info(f"Deleted {await asyncio.to_thread(quickleaves.prune)} expired quick leave files.")
 		logging.info("Data anonymized.")
 

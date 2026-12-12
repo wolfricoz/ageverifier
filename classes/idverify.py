@@ -8,6 +8,7 @@ from classes.devroom import notify_audit
 from classes.lobbyprocess import LobbyProcess
 from classes.support.queue import Queue
 from classes.verification.inform import notify_verified
+from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.VerificationTransactions import VerificationTransactions
 
@@ -16,15 +17,15 @@ async def verify(user: discord.Member, interaction: discord.Interaction, dob: st
 	if await check_staff_status(interaction, user):
 		message = ("Staff members can't be verified with this command, so staff accounts can't verify each other. "
 		           "If they want to be verified, they can open a ticket in the support server.")
-		# /lobby idverify defers first; answering the deferral clears its "thinking..." message.
-		if interaction.response.is_done() :
-			return await interaction.followup.send(message, ephemeral=True)
-		return await send_response(interaction, message, ephemeral=True)
+		return await _reply(interaction, message)
 
 	if not interaction.user.guild_permissions.administrator:
 		return False
-	VerificationTransactions().idverify_update(user.id, dob, interaction.guild.name, server=interaction.guild.name,
-	                                           guild_id=interaction.guild.id)
+	try :
+		VerificationTransactions().idverify_update(user.id, dob, interaction.guild.name, server=interaction.guild.name,
+		                                           guild_id=interaction.guild.id)
+	except PendingRemoval as e :
+		return await _reply(interaction, e.staff_message(user.mention))
 	age = AgeCalculations.dob_to_age(dob)
 	id_message = f"**USER ID VERIFICATION**\n**ID VERIFIED BY:** {interaction.user}\n"
 	await notify_verified(interaction.client, interaction.guild, user)
@@ -42,6 +43,13 @@ async def verify(user: discord.Member, interaction: discord.Interaction, dob: st
 	await notify_audit(interaction.client,
 	                   f"{user.global_name} ({user.id}) has been ID verified by {interaction.user} in {interaction.guild.name}!")
 	return None
+
+
+async def _reply(interaction: discord.Interaction, message: str) :
+	# /lobby idverify defers first; answering the deferral clears its "thinking..." message.
+	if interaction.response.is_done() :
+		return await interaction.followup.send(message, ephemeral=True)
+	return await send_response(interaction, message, ephemeral=True)
 
 
 async def check_staff_status(interaction: discord.Interaction, member: discord.Member)->bool:
