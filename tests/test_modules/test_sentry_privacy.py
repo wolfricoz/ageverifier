@@ -19,8 +19,8 @@ from modules.logs import Logging
 # Built at runtime so the values never appear in this file: sentry-sdk sends source context lines, and a
 # literal here would show up in the payload and fail the end-to-end assertions for the wrong reason.
 DOB = "/".join(["03", "14", "1999"])
-SECRET = "-".join(["q7x", "flagged", "k2"])
-REASON = f"{SECRET} said they were 15"
+REASON_MARKER = "-".join(["q7x", "flagged", "k2"])
+REASON = f"{REASON_MARKER} said they were 15"
 USERNAME = "".join(["sample", "member", "42"])
 
 
@@ -37,7 +37,7 @@ class ScrubText(unittest.TestCase) :
 		             f"dob {DOB} given") :
 			with self.subTest(text=text) :
 				scrubbed = scrub_text(text)
-				self.assertNotIn(SECRET, scrubbed)
+				self.assertNotIn(REASON_MARKER, scrubbed)
 				self.assertNotIn(DOB, scrubbed)
 
 	def test_text_without_personal_data_is_untouched(self) :
@@ -79,7 +79,7 @@ class ScrubEvent(unittest.TestCase) :
 			"extra"       : {"x" : f"dob={DOB}"},
 		}
 		payload = json.dumps(scrub_event(event, {}))
-		self.assertNotIn(SECRET, payload)
+		self.assertNotIn(REASON_MARKER, payload)
 		self.assertNotIn(DOB, payload)
 
 	def test_an_event_without_those_parts_is_returned_as_is(self) :
@@ -88,7 +88,7 @@ class ScrubEvent(unittest.TestCase) :
 
 	def test_breadcrumb_data_is_scrubbed(self) :
 		crumb = scrub_breadcrumb({"message" : "ok", "data" : {"arguments" : f"reason: {REASON}"}}, {})
-		self.assertNotIn(SECRET, json.dumps(crumb))
+		self.assertNotIn(REASON_MARKER, json.dumps(crumb))
 
 
 class CommandArguments(unittest.TestCase) :
@@ -104,7 +104,7 @@ class CommandArguments(unittest.TestCase) :
 			]}]})
 		arguments = Logging._format_options(interaction)
 		self.assertIn("user: 123", arguments)
-		self.assertNotIn(SECRET, arguments)
+		self.assertNotIn(REASON_MARKER, arguments)
 		self.assertNotIn(DOB, arguments)
 
 
@@ -163,7 +163,7 @@ class EndToEnd(unittest.TestCase) :
 		payload = self._payload()
 		self.assertIn("ValueError", payload, "the event itself must still arrive")
 		self.assertIn("987654321", payload, "ids stay, so the event can still be traced")
-		for value in (SECRET, DOB, USERNAME) :
+		for value in (REASON_MARKER, DOB, USERNAME) :
 			self.assertNotIn(value, payload)
 
 
