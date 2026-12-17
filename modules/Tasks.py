@@ -10,6 +10,7 @@ from discord.ext import commands, tasks
 from discord_py_utilities.invites import check_guild_invites
 from discord_py_utilities.messages import send_message, send_response
 
+from classes import topgg
 from classes.AgeCalculations import AgeCalculations
 from classes.access import AccessControl
 from classes.ageroles import change_age_roles
@@ -62,6 +63,7 @@ class Tasks(commands.Cog) :
 		self.weekly_report.start()
 		self.expire_id_images.start()
 		self.release_quarantines.start()
+		self.post_topgg_stats.start()
 
 
 	def cog_unload(self) :
@@ -80,6 +82,7 @@ class Tasks(commands.Cog) :
 		self.weekly_report.cancel()
 		self.expire_id_images.cancel()
 		self.release_quarantines.cancel()
+		self.post_topgg_stats.cancel()
 
 	@tasks.loop(minutes=10)
 	async def config_reload(self) :
@@ -420,6 +423,15 @@ class Tasks(commands.Cog) :
 			# A failing run must not stop the loop; the next run picks the same members up again.
 			logging.error(f"Quarantine release failed: {e}", exc_info=True)
 
+	@tasks.loop(hours=1)
+	async def post_topgg_stats(self) :
+		"""Posts the server count to top.gg. Hourly, as top.gg blocks a token for an hour when it is rate limited."""
+		try :
+			await topgg.post_stats(self.bot)
+		except Exception as e :
+			# A failing run must not stop the loop; the next run tries again.
+			logging.error(f"Posting stats to top.gg failed: {e}", exc_info=True)
+
 	@app_commands.command(name="expirecheck")
 	@app_commands.checks.has_permissions(administrator=True)
 	async def expirecheck(self, interaction: discord.Interaction) :
@@ -480,6 +492,10 @@ class Tasks(commands.Cog) :
 
 	@release_quarantines.before_loop
 	async def before_release_quarantines(self) :
+		await self.bot.wait_until_ready()
+
+	@post_topgg_stats.before_loop
+	async def before_post_topgg_stats(self) :
 		await self.bot.wait_until_ready()
 
 	@anonymize_data.before_loop
