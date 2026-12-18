@@ -9,9 +9,7 @@ nav_order: 3
 <h6>version: 4.0: Easier setup and clearer errors</h6>
 <h6>Documentation automatically generated from docstrings.</h6>
 
-Commands related to your data and privacy.
-Here you can request a copy of your data or ask for it to be removed, in compliance with GDPR.
-These commands are available to all users.
+Request a copy of your data or its removal, in compliance with GDPR. Available to all users.
 
 
 ### `removal`
