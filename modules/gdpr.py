@@ -1,4 +1,8 @@
-"""Checks the users invite info when they join and logs it"""
+"""The /gdpr commands: commands related to your data and privacy.
+
+Here you can request a copy of your data or ask for it to be removed, in compliance with GDPR.
+These commands are available to all users.
+"""
 import asyncio
 import io
 import os
@@ -15,11 +19,7 @@ from views.buttons.gdprremoval import GDPRRemoval
 
 
 class gdpr(commands.GroupCog, description="Commands related to your data and privacy.") :
-	"""
-	Commands related to your data and privacy.
-	Here you can request a copy of your data or ask for it to be removed, in compliance with GDPR.
-	These commands are available to all users.
-	"""
+	"""Request a copy of your data or its removal, in compliance with GDPR. Available to all users."""
 	def __init__(self, bot: commands.Bot) :
 		self.bot = bot
 
