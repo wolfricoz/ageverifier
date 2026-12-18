@@ -1,15 +1,19 @@
 """/gdpr data sends everything AgeVerifier stores about a member, and a completed removal erases their website account."""
 import asyncio
+import json
 import os
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest import mock
 
 import classes.dashboard.Users as dashboard_users
+import classes.gdpr_export as gdpr_export
+import modules.gdpr as gdpr_module
 from classes.gdpr_export import build_export
 from databases.Generators.uidgenerator import uidgenerator
-from databases.current import (AgeVerifications, JoinHistory, MemberNotes, Servers, Users, Warnings,
+from databases.current import (AgeVerifications, JoinHistory, MemberNotes, Servers, Staff, Users, Warnings,
                                clear_bot_database, create_bot_database)
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.transactions.DatabaseTransactions import DatabaseTransactions
@@ -63,6 +67,154 @@ class TestGdprExport(unittest.TestCase) :
 		export = build_export(self.uid)
 		self.assertNotIn("Private staff remark", export)
 		self.assertNotIn("Private warning text", export)
+
+
+IP_HASH = "b" * 64
+DEVICE_HASH = "c" * 64
+INVITE = "https://discord.gg/example"
+
+
+class TestGdprDataIsComplete(unittest.TestCase) :
+	"""The network, device and alt-match parts of /gdpr data, and the DM staying under Discord's limit."""
+
+	def setUp(self) :
+		create_bot_database()
+		self.uid = uidgenerator().create()
+		UserTransactions().add_user_full(self.uid, DOB, "Test server")
+
+	def tearDown(self) :
+		clear_bot_database()
+
+	def set_hashes(self, uid, ip_hash=None, fingerprint=None, deleted=False) :
+		with DatabaseTransactions().createsession() as session :
+			user = session.get(Users, uid)
+			user.ip_hash, user.device_fingerprint = ip_hash, fingerprint
+			user.ip_recorded_at = datetime.now(tz=timezone.utc) if ip_hash else None
+			user.fingerprint_recorded_at = datetime.now(tz=timezone.utc) if fingerprint else None
+			if deleted :
+				user.deleted_at = datetime.now()
+			session.commit()
+
+	def other_user(self, **hashes) -> int :
+		uid = uidgenerator().create()
+		UserTransactions().add_user_full(uid, DOB, "Other server")
+		self.set_hashes(uid, **hashes)
+		return uid
+
+	def summary(self) -> str :
+		return gdpr_export.build_summary(self.uid, f"<@{self.uid}>", INVITE)
+
+	def test_without_ip_or_device_data(self) :
+		summary, export = self.summary(), build_export(self.uid)
+		self.assertIn("IP address: none stored", summary)
+		self.assertIn("Device data: none stored", summary)
+		self.assertIn("Accounts linked to yours by IP address or device: None", summary)
+		self.assertIn("IP address hash: - (recorded -)", export)
+		self.assertIn("Browser fingerprint hash: - (recorded -)", export)
+		self.assertIn("as yours: None", export)
+
+	def test_with_ip_and_device_data(self) :
+		self.set_hashes(self.uid, ip_hash=IP_HASH, fingerprint=DEVICE_HASH)
+		summary, export = self.summary(), build_export(self.uid)
+		self.assertIn("IP address: stored only as a one-way hash, the address itself is not kept", summary)
+		self.assertIn("Device data: a one-way hash of your browser fingerprint, used to spot alternate accounts", summary)
+		self.assertIn(f"IP address hash: {IP_HASH}", export)
+		self.assertIn(f"Browser fingerprint hash: {DEVICE_HASH}", export)
+		self.assertIn("the originals are not kept", export)
+
+	def test_alt_matches_are_counted_without_naming_the_other_accounts(self) :
+		self.set_hashes(self.uid, ip_hash=IP_HASH, fingerprint=DEVICE_HASH)
+		others = [
+			self.other_user(ip_hash=IP_HASH),
+			self.other_user(fingerprint=DEVICE_HASH),
+			self.other_user(ip_hash=IP_HASH, fingerprint=DEVICE_HASH),
+			# Not matches: pending removal (hidden from staff too), and an unrelated account.
+			self.other_user(ip_hash=IP_HASH, deleted=True),
+			self.other_user(ip_hash="d" * 64, fingerprint="e" * 64),
+		]
+		expected = "3 other accounts (by IP address only: 1, by device only: 1, by both: 1)"
+		summary, export = self.summary(), build_export(self.uid)
+		self.assertIn(expected, summary)
+		self.assertIn(expected, export)
+		self.assertIn("no account names are shared", summary)
+		for other in others :
+			self.assertNotIn(str(other), summary)
+			self.assertNotIn(str(other), export)
+
+	def test_blacklist_staff_role_and_owned_servers(self) :
+		with DatabaseTransactions().createsession() as session :
+			session.add(Servers(guild=GUILD, name="Owned Server", active=True, owner="owner-name", owner_id=self.uid))
+			session.add(Staff(uid=self.uid, role="dev"))
+			session.commit()
+		with tempfile.TemporaryDirectory() as folder :
+			path = os.path.join(folder, "config.json")
+			with open(path, "w") as file :
+				json.dump({"user_blacklist" : [self.uid]}, file)
+			with mock.patch.object(gdpr_export, "config_path", path) :
+				export = build_export(self.uid)
+			with mock.patch.object(gdpr_export, "config_path", os.path.join(folder, "missing.json")) :
+				unreadable = build_export(self.uid)
+		self.assertIn("On AgeVerifier's user blacklist: Yes", export)
+		self.assertIn("On AgeVerifier's user blacklist: Unknown", unreadable)
+		self.assertIn("AgeVerifier staff role: dev", export)
+		self.assertIn(f"Owned Server ({GUILD}), owner name on record: owner-name", export)
+
+	def add_verifications(self, count: int) -> list[str] :
+		names = [f"A server with a fairly long name, number {n:03}" for n in range(count)]
+		with DatabaseTransactions().createsession() as session :
+			for n, name in enumerate(names) :
+				session.add(AgeVerifications(uid=self.uid, guild=GUILD + n, guild_name=name))
+			session.commit()
+		return names
+
+	def test_long_output_stays_under_the_dm_limit_and_the_file_has_it_all(self) :
+		names = self.add_verifications(80)
+		self.set_hashes(self.uid, ip_hash=IP_HASH, fingerprint=DEVICE_HASH)
+		self.other_user(ip_hash=IP_HASH, fingerprint=DEVICE_HASH)
+		summary, export = self.summary(), build_export(self.uid)
+		self.assertLessEqual(len(summary), gdpr_export.DISCORD_MESSAGE_LIMIT)
+		self.assertIn("and more (80 in total)", summary)
+		for name in names :
+			self.assertIn(name, export)
+		self.assertGreater(len(export), gdpr_export.DISCORD_MESSAGE_LIMIT)
+
+	def test_server_list_is_dropped_when_the_dm_would_still_be_too_long(self) :
+		self.add_verifications(80)
+		with mock.patch.object(gdpr_export, "VERIFIED_IN_LIMIT", 100_000) :
+			summary = self.summary()
+		self.assertLessEqual(len(summary), gdpr_export.DISCORD_MESSAGE_LIMIT)
+		self.assertIn("Verified in: 80 servers, listed in the attached file", summary)
+
+	def test_command_dms_the_summary_with_the_full_file(self) :
+		self.add_verifications(80)
+		self.set_hashes(self.uid, ip_hash=IP_HASH)
+		other = self.other_user(ip_hash=IP_HASH)
+		interaction = mock.MagicMock()
+		interaction.user.id, interaction.user.mention = self.uid, f"<@{self.uid}>"
+		interaction.user.send = mock.AsyncMock()
+		cog = mock.MagicMock()
+		cog.bot.get_guild.return_value = None
+		with mock.patch("modules.gdpr.send_response", new=mock.AsyncMock()) :
+			asyncio.run(gdpr_module.gdpr.data.callback(cog, interaction))
+		interaction.user.send.assert_awaited_once()
+		content = interaction.user.send.await_args.args[0]
+		attachment = interaction.user.send.await_args.kwargs["file"]
+		self.assertLessEqual(len(content), gdpr_export.DISCORD_MESSAGE_LIMIT)
+		self.assertIn("1 other account (by IP address only: 1", content)
+		self.assertEqual(attachment.filename, f"ageverifier-data-{self.uid}.txt")
+		text = attachment.fp.read().decode()
+		self.assertIn("== Accounts linked to yours ==", text)
+		self.assertNotIn(str(other), content + text)
+
+	def test_command_with_no_data(self) :
+		interaction = mock.MagicMock()
+		interaction.user.id = uidgenerator().create()
+		interaction.user.send = mock.AsyncMock()
+		cog = mock.MagicMock()
+		cog.bot.get_guild.return_value = None
+		with mock.patch("modules.gdpr.send_response", new=mock.AsyncMock()) :
+			asyncio.run(gdpr_module.gdpr.data.callback(cog, interaction))
+		self.assertIn("No data found for you.", interaction.user.send.await_args.args[0])
 
 
 class _Response :

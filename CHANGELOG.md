@@ -46,6 +46,7 @@
 ### Privacy
 - **Dates of birth are kept out of the logs.** `dob` options are redacted in the slash-command log, which is also sent to Sentry.
 - **Members waiting on a GDPR removal** no longer show up as IP or device alts during the 30 day grace period.
+- **`/gdpr data` is a complete copy.** The DM now says whether an IP address or device hash is stored and when, and how many other accounts match by IP, device or both, without naming them. The attached file adds those matches, the user blacklist, the AgeVerifier staff role, servers the member owns, the ID verification request message and every logged message with the member's age. The DM is kept under Discord's 2000 characters (`classes/gdpr_export.py`).
 
 ### Documentation
 - **Privacy policy** covers the 4.0 online verification data: device fingerprints, VPN and proxy checks, verification page progress, website request and security logs, how ID images are handled during review, and the withdraw button.
