@@ -8,14 +8,9 @@ from discord import app_commands
 from discord.ext import commands
 from discord_py_utilities.messages import send_response
 
-from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
-from classes.gdpr_export import build_export
-from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
-from databases.transactions.DobAccessLogTransactions import DobAccessLogTransactions
-from databases.transactions.MemberNoteTransactions import MemberNoteTransactions
+from classes.gdpr_export import build_export, build_summary
 from databases.transactions.UserTransactions import UserTransactions
-from databases.transactions.VerificationTransactions import VerificationTransactions
 from views.buttons.gdprremoval import GDPRRemoval
 
 
@@ -74,11 +69,6 @@ If you want to continue, please confirm your request."""
 		"""
 		dev = os.getenv('DEV')
 		supportguild = os.getenv("SUPPORTGUILD")
-		# deleted=True: a user with a pending removal still has their data on file for the rest of
-		# the grace period, so a subject access request has to return it rather than claim it is gone.
-		user_data = UserTransactions().get_user(interaction.user.id, deleted=True)
-		id_verified = VerificationTransactions().get_id_info(interaction.user.id)
-		removal_date = pending_removal_date(interaction.user.id)
 		server = self.bot.get_guild(int(supportguild if supportguild else 0))
 
 		invite = "Failed to generate invite link, please contact the developer."
@@ -89,42 +79,18 @@ If you want to continue, please confirm your request."""
 				                                            reason="GDPR data request")
 
 
-		if user_data is None :
+		# The summary is kept under Discord's 2000 characters; everything is in the attached file.
+		summary = await asyncio.to_thread(build_summary, interaction.user.id, interaction.user.mention, str(invite))
+		if summary is None :
 			await interaction.user.send(f"**__User Data Request__**"
 			                            f"\nUser: {interaction.user.mention}({interaction.user.id})"
 			                            f"\n**No data found for you.**")
 			return
 
-		# Only the number: the notes are written by each server's staff, and their content is
-		# handed out through a support ticket rather than posted straight into the DM.
-		note_count = MemberNoteTransactions().count_for_user(interaction.user.id)
-		notes_line = f"\nModeration notes: {note_count}"
-		if note_count > 0 :
-			notes_line += f" (to view your moderation notes, open a ticket in our [support server]({invite}))"
-		verified_names = [verification.guild_name or str(verification.guild)
-		                  for verification in AgeVerificationTransactions().get_for_user(interaction.user.id)]
-		# Capped so a member of many servers can't push the DM past Discord's 2000 characters.
-		verified_in = ", ".join(verified_names) if verified_names else "None"
-		if len(verified_in) > 600 :
-			verified_in = verified_in[:600].rsplit(", ", 1)[0] + f" and more ({len(verified_names)} in total)"
-
-		# Everything, as a file: the summary below is what fits in one message.
 		export = await asyncio.to_thread(build_export, interaction.user.id)
 		export_file = discord.File(io.BytesIO(export.encode()), filename=f"ageverifier-data-{interaction.user.id}.txt") if export else None
 
-		await interaction.user.send(f"**__User Data Request__**"
-		                            f"\nUser: {interaction.user.mention}({interaction.user.id})"
-		                            f"\ndate of birth (decrypted): {Encryption().decrypt(user_data.date_of_birth) if user_data.date_of_birth is not None else 'Not set'}"
-		                            f"\nLast server: {user_data.server if user_data.server is not None else 'Not set'}"
-		                            f"\nVerified in: {verified_in}"
-		                            f"\nID Verified: {'Yes' if id_verified and id_verified.idverified else 'No'}"
-		                            f"\nOn the ID check list: {'Yes' if id_verified and id_verified.idcheck else 'No'}"
-		                            f"\nPending removal: {f'Yes, scheduled for on or shortly after {removal_date}' if removal_date else 'No'}"
-		                            f"{notes_line}"
-		                            f"\nDate of birth lookups through our API (last year): {DobAccessLogTransactions().count_for_user(interaction.user.id)}"
-		                            f"\n\nThe attached file has everything AgeVerifier stores about you, including join history and ID check details."
-		                            f"\n\n-# Note: All personal data is encrypted and stored securely. If you have any questions or concerns please contact the developer `ricostryker` or join our [support server]({invite}) and open a ticket.",
-		                            file=export_file)
+		await interaction.user.send(summary, file=export_file)
 
 		await send_response(interaction, "Your data will be sent to you through DM..", ephemeral=True)
 

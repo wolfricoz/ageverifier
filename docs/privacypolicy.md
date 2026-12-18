@@ -6,7 +6,7 @@ nav_order: 13
 
 <h1 style="text-align: center">Privacy Policy</h1>
 
-_Last Updated: 13/12/2026_
+_Last Updated: 18/12/2026_
 
 # Introduction
 This privacy policy outlines how AgeVerifier ("we," "our," or "us") collects, uses, and protects your (the end user) personal data when you interact with the AgeVerifier bot. By using AgeVerifier, you agree to the terms and conditions of this policy.
@@ -222,7 +222,7 @@ To make a request, you can:
 - Send an email to **rico@strykerdevelopment.com**.
 - Use the commands provided in a participating server running AgeVerifier:
   - `/gdpr removal`: Can be utilized to request the removal of that user’s data. Your data is hidden straight away and permanently deleted after **30 days**; submitting your date of birth again before then cancels the removal, after asking you to confirm. The messages AgeVerifier tracked with your date of birth are deleted straight away. The guilds that verified you and that you are still in are told that your age is no longer confirmed, and no guild's staff can approve you while the removal is pending.
-  - `/gdpr data`: Can be utilized to obtain a copy of the personal data we hold about the user. AgeVerifier sends you a summary by direct message, with a text file of everything it stores about you: your verification record, your ID check list entry and its reason, the guilds that verified you, your join history, your IP address and device hashes with their dates, any verification in progress, timed roles, and the date of birth lookups. Staff notes and warnings are counted; to view their content, open a ticket in our support guild. Your website account is shown on your profile page on our website.
+  - `/gdpr data`: Can be utilized to obtain a copy of the personal data we hold about the user. AgeVerifier sends you a summary by direct message, with a text file of everything it stores about you: your verification record, your ID check list entry and its reason, the guilds that verified you, your join history, your IP address and device hashes with their dates, any verification in progress, timed roles, the date of birth lookups, the messages AgeVerifier posted with your age, any guilds you own that use AgeVerifier, and whether you are on AgeVerifier's user blacklist. Staff notes and warnings are counted; to view their content, open a ticket in our support guild. Potential alternate accounts are counted too, with whether they share your IP address, your device or both, but the other accounts are not named, because that is personal data about someone else; to ask about them, open a ticket in our support guild. Your website account is shown on your profile page on our website.
 
 For corrections of inaccurate data, please join our support guild and open a ticket for assistance.
 
