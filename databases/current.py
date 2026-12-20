@@ -384,6 +384,26 @@ class PurgeDates(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class InviteUsage(Base) :
+	"""Use counts of a server's invites, for the invite cleanup (classes.invitecleanup)."""
+	# Discord only gives an invite's running use count, so the invite refresh records the count and the time
+	# it last went up. A row whose invite is gone from Discord is deleted on the next refresh. keep marks an
+	# invite staff never want cleaned up. The rows hold no member data and go with the server row.
+	__tablename__ = "invite_usage"
+	__table_args__ = (
+		Index("ix_invite_usage_guild_code", "guild", "code", unique=True),
+	)
+	id: Mapped[int] = mapped_column(primary_key=True)
+	guild: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.guild", ondelete="CASCADE"), nullable=False)
+	code: Mapped[str] = mapped_column(String(64), nullable=False)
+	uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+	# When the bot first saw the invite; uses before this are counted but have no date.
+	first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+	# When the use count last went up, or None when it hasn't since first_seen.
+	last_used: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), default=None)
+	keep: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
 class Database :
 	@staticmethod
 	def create() :

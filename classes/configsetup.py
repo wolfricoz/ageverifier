@@ -121,7 +121,8 @@ class ConfigSetup :
 			if not await self.prompt_choice(interaction, channelkey, channelvalue, "channel") :
 				return False
 		for key, value in rolechoices.items() :
-			if key == "return_remove_role" :
+			# Niche roles, set with /config roles; setup only asks for the ones verification uses.
+			if key in ("return_remove_role", "invite_exempt_role") :
 				continue
 			if not await self.prompt_choice(interaction, key, value, "role") :
 				return False
@@ -596,7 +597,8 @@ class ConfigSetup :
 		top_role = guild.me.top_role
 		can_manage_roles = guild.me.guild_permissions.manage_roles
 		checks = [self.audit_role_key(guild, key, ConfigData().get_key_or_none(guild.id, key), top_role)
-		          for key in self.rolechoices.keys()]
+		          # The bot never gives invite exempt roles, so their place in the hierarchy doesn't matter.
+		          for key in self.rolechoices.keys() if key != "invite_exempt_role"]
 		for age_role in AgeRoleTransactions().get_all_guild(guild.id) :
 			checks.append(self.audit_role_key(guild, "age role", age_role.role_id, top_role))
 		checks = [check for check in checks if check is not None]
