@@ -28,7 +28,7 @@ from classes.dashboard.Servers import Servers as DashServers
 from classes.jsonmaker import Configer
 from classes.onboarding import Onboarding
 from classes.permissions_notice import PermissionNotice
-from classes.sentry_privacy import SENTRY_OPTIONS, scrub_breadcrumb, scrub_event
+from classes.sentry_privacy import DATA_COLLECTION, scrub_breadcrumb, scrub_event
 from classes.support import quickleaves
 from classes.support.queue import Queue
 from databases import current as db
@@ -96,18 +96,18 @@ def _sentry_before_send(event, hint):
 	return scrub_event(event, hint)
 
 
-# Sentry Integration
+# Sentry Integration (sentry-sdk 3.x)
 # Dates of birth, ID check reasons and staff notes must not reach Sentry: see classes/sentry_privacy.py
 # before loosening any of this.
 sentry_sdk.init(
 	dsn=os.getenv("SENTRY_DSN"),
-	# No user IPs, cookies or HTTP bodies.
-	**SENTRY_OPTIONS,
+	# 3.x collects user info, IPs and unscrubbed local variables by default; DATA_COLLECTION turns that off.
+	data_collection=DATA_COLLECTION,
 	before_breadcrumb=scrub_breadcrumb,
 	integrations=[
 		# WARNING+ as breadcrumbs (the INFO stream names users and quotes command arguments), ERROR+ as
-		# issues, and nothing to Sentry Logs.
-		LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR, sentry_logs_level=None),
+		# issues; level=None keeps log records out of Sentry Logs.
+		LoggingIntegration(breadcrumb_level=logging.WARNING, level=None, event_level=logging.ERROR),
 	],
 	# Tags every issue with the running version and prod/dev, so the dashboard can
 	# filter and tell releases apart.
