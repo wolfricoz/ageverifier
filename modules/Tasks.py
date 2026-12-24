@@ -19,6 +19,7 @@ from classes.dashboard.Servers import Servers
 from classes.dashboard.Users import erase_website_account
 from classes.devguild import dev_guild_only
 from classes.encryption import Encryption
+from classes.invitecleanup import record_invite_usage, scheduled_cleanup
 from classes.lobby.Clean import clean_lobby
 from classes.lobby.Quarantine import release_expired
 from classes.permissions_notice import PermissionNotice
@@ -31,7 +32,7 @@ from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ServerTransactions import ServerTransactions
 from databases.transactions.UserTransactions import UserTransactions
 from modules.DevTools import check_access
-from resources.data.config_variables import WEEKLY_REPORT_HOUR
+from resources.data.config_variables import INVITE_CLEANUP_DAYS_KEY, INVITE_CLEANUP_HOUR, WEEKLY_REPORT_HOUR
 
 OLDLOBBY = int(os.getenv("OLDLOBBY"))
 DEBUG = os.getenv("DEBUG")
@@ -64,6 +65,7 @@ class Tasks(commands.Cog) :
 		self.expire_id_images.start()
 		self.release_quarantines.start()
 		self.post_topgg_stats.start()
+		self.cleanup_invites.start()
 
 
 	def cog_unload(self) :
@@ -83,6 +85,7 @@ class Tasks(commands.Cog) :
 		self.expire_id_images.cancel()
 		self.release_quarantines.cancel()
 		self.post_topgg_stats.cancel()
+		self.cleanup_invites.cancel()
 
 	@tasks.loop(minutes=10)
 	async def config_reload(self) :
@@ -206,6 +209,8 @@ class Tasks(commands.Cog) :
 			except Exception as e :
 				logging.warning(f"Could not refresh invites for {guild.name}: {e}")
 				continue
+		# The use counts let the invite cleanup tell when an invite was last used.
+		await record_invite_usage(self.bot.invites)
 
 	@tasks.loop(hours=1)
 	async def check_active_servers(self) :
@@ -431,6 +436,16 @@ class Tasks(commands.Cog) :
 		except Exception as e :
 			# A failing run must not stop the loop; the next run tries again.
 			logging.error(f"Posting stats to top.gg failed: {e}", exc_info=True)
+
+	@tasks.loop(time=time(hour=INVITE_CLEANUP_HOUR, tzinfo=timezone.utc))
+	async def cleanup_invites(self) :
+		"""Deletes unused invites in the premium servers that turned on the scheduled cleanup (/invites auto)."""
+		for guild_id in AccessControl().premium_guilds :
+			days = ConfigData().get_key_int_or_zero(guild_id, INVITE_CLEANUP_DAYS_KEY)
+			guild = self.bot.get_guild(guild_id)
+			if days <= 0 or guild is None :
+				continue
+			Queue().add(scheduled_cleanup(guild, days), 0)
 
 	@app_commands.command(name="expirecheck")
 	@app_commands.checks.has_permissions(administrator=True)

@@ -35,7 +35,7 @@ PERMISSION_INFO = {
 	"manage_messages"       : ("Manage Messages", "clean up lobby and verification messages"),
 	"manage_roles"          : ("Manage Roles", "assign and remove verification and age roles"),
 	"manage_channels"       : ("Manage Channels", "create the lobby channels during auto setup"),
-	"manage_guild"          : ("Manage Server", "read invite data for invite logging"),
+	"manage_guild"          : ("Manage Server", "read invite data for invite logging and delete unused invites"),
 	"kick_members"          : ("Kick, Approve, and Reject Members", "remove members (auto-kick and lobby purges)"),
 	"create_instant_invite" : ("Create Invite", "generate an invite link for the dashboard"),
 }

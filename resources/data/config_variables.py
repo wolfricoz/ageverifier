@@ -143,7 +143,8 @@ rolechoices = {
 	"server_join_role"           : "These roles will be added to the user when they join the server and removed when they verify their age.",
 	"auto_update_excluded_roles" : "These roles are excluded from the automated age update system, ensuring the bot does not assign unnecessary roles to users.",
 	"reverification_role"        : "These roles are added to the user when they reverify their age.",
-	"approval_ping_role"         : "These roles are pinged when a user successfully submits their verification and awaits approval. Not compatible with the automatic mode."
+	"approval_ping_role"         : "These roles are pinged when a user successfully submits their verification and awaits approval. Not compatible with the automatic mode.",
+	"invite_exempt_role"         : "Invites made by members with these roles are never deleted by the invite cleanup (/invites cleanup)."
 }
 
 # Verification can't run without these; everything else in channelchoices and rolechoices is optional.
@@ -167,6 +168,7 @@ CONFIG_TITLES = {
 	"auto_update_excluded_roles"     : "Roles excluded from automatic age updates",
 	"reverification_role"            : "Roles given after reverification",
 	"approval_ping_role"             : "Roles pinged for new approvals",
+	"invite_exempt_role"             : "Roles whose invites the invite cleanup keeps",
 }
 
 
@@ -260,6 +262,19 @@ lobby_approval_toggles = {
 VERIFICATION_REMINDER_KEY = "VERIFICATION_REMINDER_MINUTES"
 # Also how far back the reminder looks, so links opened before this are never reminded.
 MAX_VERIFICATION_REMINDER_MINUTES = 7 * 24 * 60
+
+# Invite cleanup (classes.invitecleanup). An invite counts as unused when it was never used and is older than the
+# threshold, or when its use count hasn't gone up for that long. The scheduled cleanup (premium) runs once a day
+# with the server's INVITE_CLEANUP_DAYS; 0 or unset turns it off.
+INVITE_CLEANUP_DAYS_KEY = "INVITE_CLEANUP_DAYS"
+INVITE_EXEMPT_ROLE_KEY = "INVITE_EXEMPT_ROLE"
+DEFAULT_INVITE_CLEANUP_DAYS = 30
+# The scheduled cleanup runs at this hour, UTC.
+INVITE_CLEANUP_HOUR = 4
+MIN_INVITE_CLEANUP_DAYS = 7
+MAX_INVITE_CLEANUP_DAYS = 365
+# How many invites the preview and the log list by name; the rest is a count.
+INVITE_CLEANUP_LISTED = 15
 
 int_options = {
 	'CLEAN_LOBBY_DAYS' : 'Inactive member cleanup threshold from the lobby (days).',
