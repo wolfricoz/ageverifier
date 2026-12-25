@@ -34,7 +34,6 @@ from databases.transactions.UserTransactions import UserTransactions
 from modules.DevTools import check_access
 from resources.data.config_variables import INVITE_CLEANUP_DAYS_KEY, INVITE_CLEANUP_HOUR, WEEKLY_REPORT_HOUR
 
-OLDLOBBY = int(os.getenv("OLDLOBBY"))
 DEBUG = os.getenv("DEBUG")
 
 

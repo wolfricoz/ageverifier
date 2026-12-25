@@ -17,6 +17,8 @@
 /.idea/modules.xml
 /.idea/misc.xml
 /.env
+/.env.part-*
+/.update-pending
 # ConfigData.output_to_json writes this relative to wherever it runs, tests/ included.
 **/debug/config.json
 /whitelist.json
