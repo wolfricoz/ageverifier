@@ -24,6 +24,7 @@ from classes.access import AccessControl
 from classes.blacklist import blacklist_check
 from classes.devguild import sync_dev_guild
 from classes.devroom import notify_audit, notify_dev
+from classes.env import env_int
 from classes.dashboard.Servers import Servers as DashServers
 from classes.jsonmaker import Configer
 from classes.onboarding import Onboarding
@@ -74,7 +75,7 @@ bot = commands.AutoShardedBot(command_prefix=PREFIX, case_insensitive=False, int
                               shard_count=shard_count)
 bot.DEV = int(os.getenv("DEV"))
 # Staff-only channel for notices that name users, servers or owners (classes/devroom.py).
-bot.AUDIT = int(os.getenv("AUDIT") or 0)
+bot.AUDIT = env_int("AUDIT")
 
 # Exceptions caused by a server's own setup (missing Discord permissions, an unset
 # or deleted config channel), not by a bug in the bot. These are surfaced to the

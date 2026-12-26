@@ -31,6 +31,7 @@ from discord_py_utilities.permissions import check_missing_channel_permissions, 
 from dotenv import load_dotenv
 
 from classes.devroom import notify_audit
+from classes.env import env_int
 from databases.exceptions.KeyNotFound import KeyNotFound
 
 load_dotenv('.env')
@@ -39,10 +40,10 @@ LOG_DIR = "logs"
 LOG_FILE = os.path.join(LOG_DIR, "log.txt")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 # How often (seconds) buffered log records are flushed to disk. Clamped 5-30s.
-LOG_FLUSH_INTERVAL = min(max(int(os.getenv("LOG_FLUSH_INTERVAL", "10")), 5), 30)
+LOG_FLUSH_INTERVAL = min(max(env_int("LOG_FLUSH_INTERVAL", 10), 5), 30)
 # Max records to buffer before forcing a flush (a safety cap; the timer normally
 # drives flushing well before this is reached).
-LOG_BUFFER_CAPACITY = int(os.getenv("LOG_BUFFER_CAPACITY", "5000"))
+LOG_BUFFER_CAPACITY = env_int("LOG_BUFFER_CAPACITY", 5000)
 # Optional base URL to build a clickable Sentry link from an event id, e.g.
 # https://your-org.sentry.io/issues/?query=
 SENTRY_URL = os.getenv("SENTRY_URL")

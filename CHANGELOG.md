@@ -31,6 +31,7 @@
 - **Premium applies straight away.** A purchase on the dashboard now unlocks premium right after the dashboard sends it, instead of at the next 10-minute reload, and premium ends at its exact expiry. A refund or an immediate cancellation ends premium too. Both the dashboard's push (`PUT /premium/update`) and the hourly pull write all premium dates in one go and only touch servers whose date changed (`ServerTransactions.set_premium_bulk`).
 - **ID images are deleted after 7 days.** An hourly task now deletes ID images that are older than 7 days and closes their staff review, so an ID that was never reviewed no longer stays in the member's DMs.
 - **Docs generator** also skips commands behind DevTools' `@check_access()` developer check (such as `/dev stats_report`), not only `@commands.is_owner()` ones.
+- **Internal:** `update.sh` checks `.env` before the migration (`scripts/check_env.py`). At a terminal it explains each missing setting and offers to add it; from cron it lists them. It only stops the update when a setting the bot can't start without is missing, and the next run then picks the update up again. `.env.example` now describes every setting.
 - **Internal:** a weekly developer stats report posts on Sundays (`/dev stats_report` posts it on demand), and the RMRbot approvals and advertisements tables moved into this repo's migrations.
 
 ### Fixed
@@ -42,6 +43,7 @@
 - **`/stats verification` counted finished links as never opened** when the dashboard hadn't reported the page load. A verified link now counts as opened, also for links verified before this fix.
 - **Permission check fix steps** now match what the check found. An unset channel or role points to `/config channels` or `/config roles`, and a deleted role is named as such, instead of every failure being sent to the permission settings. The dashboard's Channels page shows the same steps.
 - **Missing permissions during verification** showed members "failed to validate your date of birth due to an unknown error" when the bot couldn't post the approval message. Staff now get a permission notice, and the member is told their verification couldn't reach the staff.
+- **Optional settings that stopped the start-up.** An empty or wrong `LOG_FLUSH_INTERVAL` or `LOG_BUFFER_CAPACITY`, or a wrong `AUDIT`, no longer keeps the bot from starting. `OLDLOBBY` is no longer needed; nothing used it.
 - **Sentry errors** in config channel lookups (deleted channels retried until the queue timeout), invite logging, lobby flows, `dob_to_age` with `-` and `.` separators, the ID submit button timing out, already-deleted messages and permission notices.
 
 ### Privacy
