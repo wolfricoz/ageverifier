@@ -13,7 +13,7 @@ import sentry_sdk
 from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.transport import Transport
 
-from classes.sentry_privacy import FILTERED, SENTRY_OPTIONS, scrub_breadcrumb, scrub_event, scrub_text
+from classes.sentry_privacy import DATA_COLLECTION, FILTERED, scrub_breadcrumb, scrub_event, scrub_text
 from modules.logs import Logging
 
 # Built at runtime so the values never appear in this file: sentry-sdk sends source context lines, and a
@@ -124,17 +124,19 @@ class EndToEnd(unittest.TestCase) :
 	"""Same options as main.py, through the real client."""
 
 	def setUp(self) :
+		self._init(before_send=scrub_event, before_breadcrumb=scrub_breadcrumb)
+		self.logger = logging.getLogger("sentry_privacy_test")
+
+	def _init(self, **hooks) :
 		self.transport = MemoryTransport()
 		sentry_sdk.init(
 			dsn="https://public@o0.ingest.de.sentry.io/0",
 			transport=self.transport,
-			**SENTRY_OPTIONS,
-			before_send=scrub_event,
-			before_breadcrumb=scrub_breadcrumb,
+			data_collection=DATA_COLLECTION,
 			default_integrations=False,
-			integrations=[LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR, sentry_logs_level=None)],
+			integrations=[LoggingIntegration(breadcrumb_level=logging.WARNING, level=None, event_level=logging.ERROR)],
+			**hooks,
 		)
-		self.logger = logging.getLogger("sentry_privacy_test")
 
 	def tearDown(self) :
 		sentry_sdk.get_client().close()
@@ -163,6 +165,21 @@ class EndToEnd(unittest.TestCase) :
 		payload = self._payload()
 		self.assertIn("ValueError", payload, "the event itself must still arrive")
 		self.assertIn("987654321", payload, "ids stay, so the event can still be traced")
+		for value in (REASON_MARKER, DOB, USERNAME) :
+			self.assertNotIn(value, payload)
+
+	def test_data_collection_alone_filters_frame_variables(self) :
+		"""Layer 1 without the scrub_event backstop: the SDK itself must drop the values of unsafe locals."""
+		sentry_sdk.get_client().close()
+		self._init()
+		try :
+			self._raise_with_personal_data_in_locals()
+		except ValueError as error :
+			sentry_sdk.capture_exception(error)
+
+		payload = self._payload()
+		self.assertIn("date_of_birth", payload, "variable names are kept")
+		self.assertIn("987654321", payload, "safe values are kept")
 		for value in (REASON_MARKER, DOB, USERNAME) :
 			self.assertNotIn(value, payload)
 
