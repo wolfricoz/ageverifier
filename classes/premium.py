@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 import discord
 
 from classes.access import AccessControl
+from classes.dashboard import StorePurchases
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.PremiumOfferTransactions import OfferEvent, PremiumOfferTransactions
 from databases.transactions.ServerTransactions import ServerTransactions
@@ -211,7 +212,12 @@ def overview(guild_id: int) -> tuple[discord.Embed, discord.ui.View | None] :
 		embed.add_field(name="Try it first", inline=False,
 		                value=f"{TRIAL_LINE} Plans and prices are on the dashboard; "
 		                      "you need the Administrator permission there.")
-		return embed, checkout_view(guild_id, "See plans and free trial")
+		view = checkout_view(guild_id, "See plans and free trial")
+		if sku_id := StorePurchases.for_sale() :
+			# Discord puts the name and the price on its own buy button.
+			view = view or discord.ui.View()
+			view.add_item(discord.ui.Button(style=discord.ButtonStyle.premium, sku_id=sku_id))
+		return embed, view
 
 	server = ServerTransactions().get(guild_id)
 	until = f"\nThe current period ends {discord.utils.format_dt(server.premium, 'D')}." \

@@ -67,6 +67,9 @@ In Discord, `/premium` takes you to your server's own premium page. It needs `Ma
 Premium applies **per server**, and it's active for the duration of your subscription. Once it's active, the premium
 features above become available immediately — no re-inviting the bot required.
 
+You can also buy it in the bot's Discord store, when `/premium` shows a buy button for it. Both ways give the same
+premium, in all our bots. Whoever bought premium in Discord manages it there, under **User Settings > Subscriptions**.
+
 > **Tip:** run `/premium` at any time to see your server's status, when the current period ends, and which premium
 > features you haven't turned on yet.
 
