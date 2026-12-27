@@ -301,6 +301,21 @@ class DenialReasons(Base) :
 	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class PremiumOffers(Base) :
+	"""A premium offer shown to a server, or opened by its staff (classes.premium). No member data."""
+	__tablename__ = "premium_offers"
+	__table_args__ = (
+		Index("ix_premium_offers_guild_source", "guild", "source", "created_at"),
+		Index("ix_premium_offers_created_at", "created_at"),
+	)
+	id: Mapped[int] = mapped_column(primary_key=True)
+	guild: Mapped[int] = mapped_column(BigInteger, ForeignKey("servers.guild", ondelete="CASCADE"), nullable=False)
+	source: Mapped[str] = mapped_column(String(64), nullable=False)
+	# databases.transactions.PremiumOfferTransactions.OfferEvent
+	event: Mapped[str] = mapped_column(String(16), nullable=False)
+	created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class LobbyData(Base) :
 	__tablename__ = "lobby_data"
 	id: Mapped[int] = mapped_column(primary_key=True)

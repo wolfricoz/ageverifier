@@ -19,11 +19,13 @@ from classes.charts import JoinHistoryCharts
 from classes.support import quickleaves
 from classes.support.logreader import read_records
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
+from databases.transactions.PremiumOfferTransactions import PremiumOfferTransactions
 from databases.transactions.ServerTransactions import ServerTransactions
 from databases.transactions.StatsTransactions import StatsTransactions
-from resources.data.config_variables import QUICK_LEAVE_DAYS, QUICK_LEAVE_DIR, REPORT_TOP_SERVERS
+from resources.data.config_variables import OFFER_CONVERSION_DAYS, QUICK_LEAVE_DAYS, QUICK_LEAVE_DIR, REPORT_TOP_SERVERS
 
 FIELD_LIMIT = 1024
+OFFER_SOURCES_SHOWN = 6
 # The channel the report posts in, overridable with the STATS_CHANNEL env var.
 DEFAULT_STATS_CHANNEL = 1561375724965728408
 WEEKDAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")  # Postgres dow order
@@ -58,6 +60,8 @@ class WeeklyReport :
 	online_since: datetime
 	logs: LogSummary
 	quick_leaves: list[quickleaves.SavedQuickLeave] = field(default_factory=list)
+	offers: dict[str, dict[str, int]] = field(default_factory=dict)
+	conversions: dict[str, int] = field(default_factory=dict)
 
 
 def summarise_logs(start: datetime, paths: list[str] = None) -> LogSummary :
@@ -90,6 +94,8 @@ def _collect_database(start: datetime, end: datetime) -> dict :
 		"servers"          : stats.server_stats(start, end, end),
 		"users"            : stats.user_stats(start, end, end),
 		"invalid_invites"  : len(ServerTransactions().get_invalid_invites()),
+		"offers"           : PremiumOfferTransactions().counts(start, end),
+		"conversions"      : PremiumOfferTransactions().converted(end - timedelta(days=OFFER_CONVERSION_DAYS)),
 	}
 
 
@@ -150,6 +156,21 @@ def _row(label: str, current: int, previous: int = None) -> str :
 	return f"{label}: **{current:,}** ({delta(current, previous)})"
 
 
+def _offer_lines(report: WeeklyReport) -> list[str] :
+	"""Offers shown and opened this week, and the servers that got premium after one."""
+	shown = sum(offer["shown"] for offer in report.offers.values())
+	clicked = sum(offer["clicked"] for offer in report.offers.values())
+	lines = [f"Shown: **{shown:,}** · Opened: **{clicked:,}** ({rate(clicked, shown)})"]
+	lines += [f"`{source}`: {offer['shown']:,} shown, {offer['clicked']:,} opened"
+	          for source, offer in list(report.offers.items())[:OFFER_SOURCES_SHOWN]]
+	if len(report.offers) > OFFER_SOURCES_SHOWN :
+		lines.append(f"…and {len(report.offers) - OFFER_SOURCES_SHOWN} more")
+	by_source = ", ".join(f"`{source}` {total}" for source, total in list(report.conversions.items())[:OFFER_SOURCES_SHOWN])
+	lines.append(f"Got premium or a trial within {OFFER_CONVERSION_DAYS} days of an offer: "
+	             f"**{sum(report.conversions.values()):,}**" + (f" ({by_source})" if by_source else ""))
+	return lines
+
+
 def build_embeds(report: WeeklyReport) -> list[discord.Embed] :
 	period = f"{report.start:%b %d} – {report.end:%b %d, %Y}"
 	f, pf = report.funnel, report.previous_funnel
@@ -207,6 +228,7 @@ def build_embeds(report: WeeklyReport) -> list[discord.Embed] :
 		_row("Premium expiring in 7 days", s["premium_expiring"]),
 		_row("Invites needing a refresh", report.invalid_invites),
 	])
+	_field(health, "Premium offers", _offer_lines(report))
 	quick = [f"**{len(report.quick_leaves)}** server(s) removed the bot within {QUICK_LEAVE_DAYS} days after "
 	         f"using it · files in `{QUICK_LEAVE_DIR}`"]
 	quick += [f"{discord.utils.escape_markdown(item.name)[:80]}: {item.time_in_server}, {item.commands} command(s)"

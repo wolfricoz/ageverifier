@@ -18,6 +18,7 @@ from classes.access import AccessControl
 from classes.config.utils import ConfigUtils
 from classes.configsetup import ConfigSetup, defer_quietly, setup_response
 from classes.membernotes import EMBED_FIELD_LIMIT
+from classes.premium import premium_only, show_setup_offer
 from classes.messagedestination import destination_key
 from classes.support.queue import Queue
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
@@ -124,6 +125,7 @@ class Config(commands.GroupCog, name="config",
 		done = setup.done_message(interaction.guild, setup_type)
 		await setup_response(interaction, done, ephemeral=True)
 		await setup.check_channel_permissions(interaction.guild)
+		await show_setup_offer(interaction)
 		return None
 
 	async def setup_failed(self, interaction: discord.Interaction, error: Exception) :
@@ -198,10 +200,8 @@ class Config(commands.GroupCog, name="config",
 				# Only setting is gated: a server whose premium lapsed can still clear a value
 				# it set earlier, even though the bot already falls back to the default for it.
 				if key.value == "verification_button_label" and not AccessControl().is_premium(interaction.guild.id) :
-					return await send_response(interaction,
-					                           f"`{key.value}` is a premium setting. Without premium the default is used instead. "
-					                           f"You can find out more about premium here: {os.getenv('DASHBOARD_URL')}",
-					                           ephemeral=True)
+					return await premium_only(interaction, "Changing the text on the verification button",
+					                          "blocked_button_label", "Without it, the default text is used.")
 				# Button labels and the note code have a much lower ceiling than a normal message; the modal
 				# is capped so an over-long value can never reach Discord in the first place.
 				max_length = MESSAGE_LENGTH_LIMITS.get(key.value, MAX_MESSAGE_LENGTH)
@@ -482,10 +482,7 @@ class Config(commands.GroupCog, name="config",
 		is_premium = AccessControl().is_premium(interaction.guild.id)
 		if verification_type.value == REVERIFICATION_KEY :
 			if not is_premium :
-				return await send_response(interaction,
-				                           f"Reverification is a premium feature. "
-				                           f"You can find out more about premium here: {os.getenv('DASHBOARD_URL')}",
-				                           ephemeral=True)
+				return await premium_only(interaction, "Reverification", "blocked_reverification")
 			# The dashboard has no reverify flow; TOSButton would silently fall back to basic anyway.
 			if mode.value == VerificationMethods.WEBSITE :
 				return await send_response(interaction,
@@ -493,10 +490,8 @@ class Config(commands.GroupCog, name="config",
 				                           "Please pick Basic, ID verification or Basic + ID verification.",
 				                           ephemeral=True)
 		if mode.value in PREMIUM_VERIFICATION_METHODS and not is_premium :
-			return await send_response(interaction,
-			                           f"ID verification and Basic + ID verification are premium features. Basic and Website verification are free. "
-			                           f"You can find out more about premium here: {os.getenv('DASHBOARD_URL')}",
-			                           ephemeral=True)
+			return await premium_only(interaction, "ID verification", "blocked_id_verification",
+			                          "Basic and Website verification are free.")
 		ConfigTransactions().config_unique_add(interaction.guild.id, verification_type.value, mode.value, overwrite=True)
 		Queue().add(
 			ConfigUtils.log_change(interaction.guild, { verification_type.value: mode.value}, user_name=interaction.user.mention,

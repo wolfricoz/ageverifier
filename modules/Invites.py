@@ -13,6 +13,7 @@ from classes.access import AccessControl
 from classes.config.utils import ConfigUtils
 from classes.invitecleanup import delete_invites, describe_all, find_unused, log_cleanup, own_invite_code
 from classes.permissions_notice import PermissionNotice
+from classes.premium import show_hint
 from classes.support.queue import Queue
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ConfigTransactions import ConfigTransactions
@@ -77,6 +78,7 @@ class Invites(commands.GroupCog, name="invites", description="Clean up unused in
 		if failed :
 			result += f" {len(failed)} could not be deleted; they are listed in the log."
 		await interaction.followup.send(result, ephemeral=True)
+		await show_hint("invites_cleanup", interaction)
 
 	@app_commands.command(name="keep", description="Never let the invite cleanup delete this invite.")
 	@app_commands.describe(code="The invite code or link.")

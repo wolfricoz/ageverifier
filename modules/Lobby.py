@@ -17,6 +17,7 @@ from classes.idverify import verify
 from classes.lobby.Clean import clean_lobby
 from classes.lobbyprocess import LobbyProcess
 from classes.permissions_notice import PermissionNotice
+from classes.premium import show_hint
 from classes.text import plural
 from classes.whitelist import check_whitelist
 from databases.exceptions.PendingRemoval import PendingRemoval
@@ -253,6 +254,7 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
 		await interaction.followup.send(f"{interaction.user.mention} Kicked {plural(len(kicked), 'member')}"
 		                                + (f", {len(failed)} could not be kicked" if failed else "") + ".",
 		                                file=discord.File(io.BytesIO(report.encode("utf-8")), "kicked.txt"))
+		await show_hint("raid_purge", interaction)
 
 	@app_commands.command(description="Kicks users who have been waiting in the lobby for too long.")
 	@app_commands.checks.has_permissions(administrator=True)
@@ -308,7 +310,9 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
 		if not view.confirmed :
 			await interaction.followup.send("Purge cancelled")
 			return
-		await clean_lobby(self.bot, interaction.guild, days, clean=clean, kick=kick)
+		report_channel = await clean_lobby(self.bot, interaction.guild, days, clean=clean, kick=kick)
+		if report_channel is not None :
+			await show_hint("lobby_purge", channel=report_channel)
 
 
 async def setup(bot) :

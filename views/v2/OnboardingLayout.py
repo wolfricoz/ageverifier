@@ -4,6 +4,7 @@ import discord
 from discord_py_utilities.messages import send_response
 
 from classes.configsetup import ConfigSetup
+from classes.premium import show_setup_offer
 from databases.transactions.ServerTransactions import ServerTransactions
 from resources.data.config_variables import available_toggles, channelchoices, messagechoices, rolechoices
 
@@ -59,6 +60,7 @@ Below you'll see a button for each setup method, they will start the respective 
 			return
 		await send_response(interaction, "Automatic setup completed! Checking permissions now.", ephemeral=True)
 		await ConfigSetup().check_channel_permissions(interaction.guild)
+		await show_setup_offer(interaction)
 
 	@actions.button(label="Manual Setup", style=discord.ButtonStyle.primary, custom_id="onboarding_manual_setup")
 	async def onboarding_manual_setup(self, interaction: discord.Interaction, button: discord.ui.Button) :
@@ -71,6 +73,7 @@ Below you'll see a button for each setup method, they will start the respective 
 			return
 		await send_response(interaction, "Manual setup completed! Checking permissions now.", ephemeral=True)
 		await ConfigSetup().check_channel_permissions(interaction.guild)
+		await show_setup_offer(interaction)
 
 	@staticmethod
 	async def _can_run_setup(interaction: discord.Interaction) -> bool :

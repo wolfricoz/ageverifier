@@ -7,6 +7,7 @@ from discord.ext import commands
 
 from classes.access import AccessControl
 from classes.charts import AgeCharts, JoinHistoryCharts
+from classes.premium import show_hint
 from classes.support.weeklyreport import rate
 
 matplotlib.use('Agg')
@@ -69,6 +70,7 @@ class Stats(commands.GroupCog, name="stats", description="Commands for visualizi
 			chart.getPieChart()
 		await interaction.followup.send('Bar Graph of Joins and Leaves', file=discord.File(chart.filename, filename=chart.filename))
 		chart.clean_up_chart()
+		await show_hint("stats_graph", interaction)
 
 
 

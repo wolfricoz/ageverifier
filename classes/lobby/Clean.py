@@ -15,6 +15,7 @@ from databases.transactions.ServerTransactions import ServerTransactions
 DEBUG = os.getenv("DEBUG")
 
 async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = True, kick = True) :
+	"""Cleans the lobby and posts a report. Returns the channel the report went to, or None when there was none."""
 	# Setup for the function; preparing the variables.
 	logging.info(f"cleaning lobby for {guild.name} with variables:")
 	logging.info(f" {guild.id}: clean: {clean}, kick: {kick}, custom_days: {custom_days}")
@@ -101,6 +102,7 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 	if skipped:
 		info_message += f"[NOTICE] Skipped {' and '.join(skipped)}: AgeVerifier is missing permissions. Staff were sent a notice with the fix.\n"
 	await send_to_channel(mod_lobby, kicked_users, count_messages, info_message)
+	return mod_lobby
 
 
 
