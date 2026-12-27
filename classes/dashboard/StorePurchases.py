@@ -106,20 +106,3 @@ async def _tell_buyer(bot: discord.Client, purchase: dict) -> None :
 		await user.send(embed=embed)
 	except discord.HTTPException as e :
 		logging.info(f"Could not tell the buyer of purchase {purchase.get('id')} that it was paid for twice: {e}")
-
-
-def premium_embed() -> discord.Embed :
-	"""What a server without premium gets to see."""
-	return discord.Embed(title="Premium only", description="This command is only for premium servers.",
-	                     color=discord.Color.gold())
-
-
-def premium_buttons() -> discord.ui.View :
-	"""The ways to get premium: Discord's own buy button when there is something for sale, and the dashboard."""
-	view = discord.ui.View(timeout=None)
-	if _for_sale :
-		view.add_item(discord.ui.Button(style=discord.ButtonStyle.premium, sku_id=_for_sale))
-	url = os.getenv("DASHBOARD_URL") or ""
-	if url.startswith(("http://", "https://")) :
-		view.add_item(discord.ui.Button(style=discord.ButtonStyle.link, label="Get premium on our website", url=url))
-	return view

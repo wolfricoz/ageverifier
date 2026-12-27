@@ -22,6 +22,16 @@ QUICK_LEAVE_MIN_COMMANDS = 1
 QUICK_LEAVE_DIR = "logs/quick_leaves"
 QUICK_LEAVE_RETENTION_DAYS = 90
 
+# Premium offers (classes.premium). The trial length has to match trialDays() in the dashboard's SubscriptionController.
+PREMIUM_TRIAL_DAYS = 31
+# Turns the hints and the setup offer off for a server.
+PREMIUM_SUGGESTIONS_KEY = "PREMIUM_SUGGESTIONS"
+HINT_INTERVAL_DAYS = 7
+SETUP_OFFER_INTERVAL_DAYS = 30
+# How far back the weekly report looks for servers that got premium after an offer.
+OFFER_CONVERSION_DAYS = 30
+OFFER_RETENTION_DAYS = 365
+
 # How long a recorded IP stays useful for correlation. Dynamic addresses have
 # rotated well before this, so the digests are cleared here rather than being
 # carried for the full 365 day record retention.
@@ -285,7 +295,9 @@ int_options = {
 available_toggles = ["SEND_JOIN_MESSAGE", "SEND_VERIFICATION_COMPLETED_MESSAGE",
                      "AUTOMATIC_VERIFICATION",
                      "AUTOKICK_UNDERAGED_USERS", "AUTOKICK_ON_DISCREPANCY", "AUTO_UPDATE_AGE_ROLES", "PING_OWNER_ON_FAILURE", "SURVEY",
-                     "LOG_CONFIG_CHANGES", "CLEANUP_MESSAGES", "SEND_LEAVE_MESSAGE", "KICK_ON_CLEAN", "VPN_FLAG_ONLY"]
+                     "LOG_CONFIG_CHANGES", "CLEANUP_MESSAGES", "SEND_LEAVE_MESSAGE", "KICK_ON_CLEAN", "VPN_FLAG_ONLY",
+                     PREMIUM_SUGGESTIONS_KEY]
 enabled_toggles = ["SEND_VERIFICATION_COMPLETED_MESSAGE", "SEND_JOIN_MESSAGE", 'BANS', 'JOINED_AT', 'CREATED_AT',
                    'USER_ID', 'PICTURE_SMALL',
-                   "LOG_CONFIG_CHANGES", "CLEANUP_MESSAGES", "KICK_ON_CLEAN", 'STAFF_NOTES']
+                   "LOG_CONFIG_CHANGES", "CLEANUP_MESSAGES", "KICK_ON_CLEAN", 'STAFF_NOTES',
+                   PREMIUM_SUGGESTIONS_KEY]

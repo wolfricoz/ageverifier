@@ -7,8 +7,10 @@ from databases.transactions.ConfigData import ConfigData
 from databases.transactions.DobAccessLogTransactions import DobAccessLogTransactions
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
 from databases.transactions.LoggedMessageTransactions import LoggedMessageTransactions
+from databases.transactions.PremiumOfferTransactions import PremiumOfferTransactions
 from databases.transactions.UserTransactions import UserTransactions
 from databases.transactions.WebsiteDataTransactions import WebsiteDataTransactions
+from resources.data.config_variables import OFFER_RETENTION_DAYS
 from resources.data.config_variables import DOB_ACCESS_LOG_RETENTION_DAYS, LOBBY_LOG_DELETES_PER_RUN, \
 	LOBBY_LOG_RETENTION_DAYS
 
@@ -29,6 +31,7 @@ def enforce_data_retention_policy() :
 	# We don't make statistics of this table, so we clean it up for space. This one grows fast otherwise.
 	result = LobbyDataTransactions().clean_table()
 	logging.info(f"Deleted {result.rowcount} Lobby Data Transactions")
+	logging.info(f"Deleted {PremiumOfferTransactions().clean_table(OFFER_RETENTION_DAYS)} old premium offers")
 	# The privacy policy promises IP and device hashes go 30 days after they were last seen. This sweep
 	# existed since the hashes were introduced but was never scheduled, so they lived as long as the row.
 	UserTransactions().clear_expired_ips()

@@ -7,10 +7,13 @@ import discord
 from discord import app_commands
 
 from classes.jsonmaker import Configer
-from classes.dashboard import StorePurchases
 # from classes.databaseController import StaffDbTransactions
 from classes.singleton import Singleton
 from databases.transactions.ServerTransactions import ServerTransactions, as_utc
+
+
+class PremiumRequired(app_commands.CheckFailure) :
+	"""Raised by check_premium once the user has been told; the error handler adds nothing to it."""
 
 
 class AccessControl(metaclass=Singleton) :
@@ -92,14 +95,12 @@ class AccessControl(metaclass=Singleton) :
 
 	def check_premium(self) :
 		async def is_premium_check(interaction: discord.Interaction) -> bool :
-			result = self.is_premium(interaction.guild.id)
-			if not result :
-				await interaction.response.send_message(
-					embed=StorePurchases.premium_embed(),
-					view=StorePurchases.premium_buttons(),
-					ephemeral=True
-				)
-			return result
+			if self.is_premium(interaction.guild.id) :
+				return True
+			from classes.premium import premium_only  # it imports this module
+			name = interaction.command.qualified_name
+			await premium_only(interaction, f"`/{name}`", f"blocked_{name.replace(' ', '_')}")
+			raise PremiumRequired(f"/{name} needs premium")
 		return app_commands.check(is_premium_check)
 
 	def is_premium(self, guild_id: int):

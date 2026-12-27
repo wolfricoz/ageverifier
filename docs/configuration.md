@@ -337,6 +337,7 @@ These are simple on/off switches for major features.
 | **Cleanup Messages**                    | Automatically tidies up the bot's own messages to keep channels clean.                                                                                                      | On      | Free       |
 | **Send Leave Message**                  | Posts a notification to your leave channel whenever a member leaves the server.                                                                                             | Off     | 💎 Premium |
 | **Kick On Clean**                       | During automated lobby cleanup, kicks inactive members from the server rather than just clearing them.                                                                      | On      | 💎 Premium |
+| **Premium Suggestions**                 | Shows staff a short premium suggestion after setup and, at most once a week each, under commands that premium can automate. Members never see them. | On      | Free       |
 
 ### Other defaults worth knowing
 

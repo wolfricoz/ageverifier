@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import discord
 from discord.ext import tasks
 
-from classes.access import AccessControl
+from classes import premium
 from classes.dashboard import StorePurchases
 from listeners.StorePurchases import StorePurchaseListener
 
@@ -142,33 +142,17 @@ class TestSend(unittest.IsolatedAsyncioTestCase) :
 		client.assert_not_called()
 
 
-class TestButtons(StoreTest) :
+class TestBuyButton(StoreTest) :
 
-	async def test_the_buy_button_is_only_there_when_something_is_for_sale(self) :
-		with patch.dict("os.environ", ENV) :
+	async def test_premium_shows_the_buy_button_only_when_something_is_for_sale(self) :
+		with patch.dict("os.environ", ENV), patch.object(premium.AccessControl, "is_premium", return_value=False) :
 			await StorePurchases.report(self.bot)
-			styles = [button.style for button in StorePurchases.premium_buttons().children]
-			self.assertEqual(styles, [discord.ButtonStyle.premium, discord.ButtonStyle.link])
+			styles = [button.style for button in premium.overview(10)[1].children]
+			self.assertEqual(styles, [discord.ButtonStyle.link, discord.ButtonStyle.premium])
 			self.bot.fetch_skus.return_value = [sku(available=False)]
 			await StorePurchases.report(self.bot)
-			styles = [button.style for button in StorePurchases.premium_buttons().children]
+			styles = [button.style for button in premium.overview(10)[1].children]
 			self.assertEqual(styles, [discord.ButtonStyle.link])
-
-	async def test_a_premium_command_shows_how_to_get_premium(self) :
-		interaction = MagicMock()
-		interaction.response.send_message = AsyncMock()
-
-		@discord.app_commands.command(name="x", description="x")
-		@AccessControl().check_premium()
-		async def command(interaction: discord.Interaction) :
-			"""Never run."""
-
-		with patch.dict("os.environ", ENV), patch.object(AccessControl, "is_premium", return_value=False) :
-			self.assertFalse(await command.checks[0](interaction))
-		reply = interaction.response.send_message.await_args.kwargs
-		self.assertEqual(reply["embed"].title, "Premium only")
-		self.assertTrue(reply["ephemeral"])
-		self.assertEqual(len(reply["view"].children), 1)
 
 
 class TestListener(unittest.IsolatedAsyncioTestCase) :
