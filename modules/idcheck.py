@@ -9,6 +9,7 @@ from classes.devroom import notify_audit
 from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
 from classes.idcheck import IdCheck
+from classes.premium import premium_only, show_hint
 from classes.support.queue import Queue
 from classes.verification.idlistnotice import notify_added_to_id_list
 from databases.current import IdVerification
@@ -148,6 +149,7 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 				return
 			VerificationTransactions().update_check(user.id, reason, True, server=interaction.guild.name)
 			await send_response(interaction, f"{user.mention}'s ID check entry has been updated with reason: {reason} and idcheck: {True}", ephemeral=True)
+			await show_hint("idcheck_create", interaction)
 			return
 
 		# Creates the entry, or turns a deleted (idcheck off) one back on.
@@ -155,6 +157,7 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 		await notify_added_to_id_list(user, interaction.guild.name, reason)
 		await send_response(interaction,
 			f"<@{user.id}>'s userid entry has been added with reason: {reason} and idcheck: {True}")
+		await show_hint("idcheck_create", interaction)
 
 	@app_commands.command(description="Sends a direct message to a user requesting they provide their ID.")
 	@app_commands.checks.has_permissions(manage_messages=True)
@@ -169,7 +172,8 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
         - This is a Premium-only command.
         """
 		if not AccessControl().is_premium(interaction.guild.id):
-			return await send_response(interaction, "This feature is only for premium servers, please reach out to the user and verify manually.", ephemeral=True)
+			return await premium_only(interaction, "Requesting an ID through the bot", "blocked_idcheck_send",
+			                          "Without it, please reach out to the user and verify them manually.")
 
 		idinfo = VerificationTransactions().get_id_info(user.id)
 		# Only a flagged entry with a reason has something to keep. A deleted entry (idcheck off, no reason) used to

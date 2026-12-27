@@ -28,6 +28,8 @@ from discord.ext import commands
 from discord_py_utilities.exceptions import NoChannelException, NoPermissionException
 from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
+
+from classes.access import PremiumRequired
 from dotenv import load_dotenv
 
 from classes.devroom import notify_audit
@@ -316,6 +318,9 @@ class Logging(commands.Cog):
 	# ============================================================
 	async def on_app_command_error(self, interaction: Interaction, error: AppCommandError):
 		"""app command error handler."""
+		if isinstance(error, PremiumRequired):
+			# Already answered with the premium reply; "You do not have permission." after it is wrong.
+			return
 		original = getattr(error, "original", None)
 		arguments = self._format_options(interaction)
 

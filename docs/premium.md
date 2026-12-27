@@ -11,7 +11,9 @@ AgeVerifier's core age-verification system is **free** — welcoming members, da
 lobby cleanup, logging, and more all work at no cost. **Premium** unlocks a set of advanced features for servers that
 want extra security and automation.
 
-<p align="center"><strong><a href="https://strykerdevelopment.com">Get premium on the dashboard →</a></strong></p>
+New subscribers get a **31-day free trial**, once per Discord account.
+
+<p align="center"><strong><a href="https://strykerdevelopment.com">Start your free trial on the dashboard →</a></strong></p>
 
 ---
 
@@ -19,13 +21,16 @@ want extra security and automation.
 
 | Feature                                  | What it does                                                                                                                                                                                                                                                                      |
 |------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Verification Page**                    | Your own fully customizable web verification page — upload images, set colors, add an intro, and display your rules in style. Part of Website verification.                                                                                                                       |
+| **Verification Page**                    | Your own fully customizable web verification page — upload images, set colors, add an intro, and display your rules in style. (Website verification itself is free.)                                                                                                                       |
 | **Automated lobby cleanup & kicking**    | Automatically remove (and optionally kick) members who sit unverified in the lobby, using *Clean Lobby Days* and *Kick on Cleanup*.                                                                                                                                               |
 | **Reverification**                       | Ask existing members to verify again to access restricted areas (e.g. NSFW), including the reverification roles and the reverify log channel. See the [Reverify reference](commands/Reverify.html).                                                                               |
 | **Exit Survey**                          | Automatically DM departing members a feedback survey.                                                                                                                                                                                                                             |
 | **Leave Message**                        | Post a notification to a channel whenever a member leaves the server.                                                                                                                                                                                                             |
 | **Join Requirements (gatekeeping)**      | Screen new members as they join — account age, avatar, mutual servers, bot detection, ban records, and online-presence checks — and automatically log, kick or temporarily quarantine those who fail. See [Configuration → Join Requirements](configuration.html#join-requirements-gatekeeping--premium). |
-| **Advanced verification modes**          | ID Verification, Basic + ID, and Website verification. (Basic date-of-birth verification is free.)                                                                                                                                                                                |
+| **Advanced verification modes**          | ID Verification and Basic + ID. (Basic and Website verification are free.)                                                                                                                                                                                                        |
+| **Verification reminder**                | DM members their link when they open the website verification page but don't finish. See [Configuration → Verification Reminder](configuration.html#verification-reminder). |
+| **Daily invite cleanup** (`/invites auto`) | Delete invites nobody uses, every day. Running `/invites cleanup` yourself is free. |
+| **Verification button label**            | Change the text on the verification button. |
 | **Verification funnel** (`/stats verification`) | See how many members open the website verification page, finish it, or leave it unfinished, over the last 90 days or less. See the [Stats reference](commands/stats.html). |
 | **Manual ID requests** (`/idcheck send`) | Send a member a direct request to provide ID for a manual check.                                                                                                                                                                                                                  |
 
@@ -53,13 +58,17 @@ Premium is purchased through the **web dashboard**:
 
 1. Go to the [dashboard](https://strykerdevelopment.com) and sign in with Discord.
 2. Select the server you want to upgrade.
-3. Choose premium and follow the checkout steps. Current plans and pricing are shown there.
+3. Choose premium and follow the checkout steps. Current plans and pricing are shown there. The free trial is applied at
+   checkout if you haven't used it yet.
+
+In Discord, `/premium` takes you to your server's own premium page. It needs `Manage Server`; the dashboard needs
+`Administrator`.
 
 Premium applies **per server**, and it's active for the duration of your subscription. Once it's active, the premium
 features above become available immediately — no re-inviting the bot required.
 
-> **Tip:** you can confirm a server's status at any time — premium-only commands will tell you if premium is required,
-> and your settings on the dashboard reflect what's unlocked.
+> **Tip:** run `/premium` at any time to see your server's status, when the current period ends, and which premium
+> features you haven't turned on yet.
 
 ---
 
@@ -67,6 +76,13 @@ features above become available immediately — no re-inviting the bot required.
 
 **Is the free version limited or trial-based?**
 No. The core verification system is fully functional for free, with no time limit. Premium is purely additive.
+
+**Is there a free trial of premium?**
+Yes, 31 days, once per Discord account. It covers the server you start it for.
+
+**Can I turn off the premium suggestions?**
+Yes. Staff sometimes see a short suggestion after setup or under a command that premium can automate. Turn them off with
+`/config toggles` → `PREMIUM_SUGGESTIONS`. Members never see them.
 
 **What happens when premium expires?**
 Premium-only features stop working, but your core setup and all your other settings keep running exactly as before.

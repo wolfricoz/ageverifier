@@ -3,6 +3,7 @@ from discord_py_utilities.messages import send_message, send_response
 
 from classes.access import AccessControl
 from classes.idcheck import IdCheck as IdCheckClass
+from classes.premium import premium_only
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from views.modals.idverify import IdVerifyModal
 
@@ -22,7 +23,8 @@ class IdVerifyButton(discord.ui.View) :
 		if not await self.load_data(interaction) :
 			return await send_response(interaction, "Could not load user data from message!", ephemeral=True)
 		if not AccessControl().is_premium(interaction.guild.id):
-			return await send_response(interaction, "This feature is only for premium servers, please reach out to the user and then use the confirm ID verify button.", ephemeral=True)
+			return await premium_only(interaction, "Requesting an ID through the bot", "blocked_id_request_button",
+			                          "Without it, please reach out to the user and then use the **Confirm ID Verify** button.")
 
 		idcheck = VerificationTransactions().get_id_info(self.user.id)
 		if not idcheck :

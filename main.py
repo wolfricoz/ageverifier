@@ -44,6 +44,7 @@ from views.buttons.idreviewbuttons import IdReviewButton
 from views.buttons.idwithdrawbutton import IdWithdrawButton
 from views.buttons.idsubmitbutton import IdSubmitButton
 from views.buttons.idverifybutton import IdVerifyButton
+from views.buttons.premiumbutton import PremiumOfferButton
 from views.buttons.reverifybutton import ReVerifyButton
 from views.buttons.verifybutton import VerifyButton
 from views.v2.OnboardingLayout import OnboardingLayout
@@ -292,7 +293,7 @@ async def setup_hook() :
 	bot.add_view(dobentry())
 	bot.add_view(IdSubmitButton())
 	bot.add_view(IdReviewButton())
-	bot.add_dynamic_items(IdWithdrawButton)
+	bot.add_dynamic_items(IdWithdrawButton, PremiumOfferButton)
 	bot.add_view(OnboardingLayout())
 	bot.add_view(CrossServerAccessButton())
 

@@ -65,7 +65,7 @@ Turn on **Auto Update Age Roles**. Any roles you list under **Auto Update Exclud
 ## Premium & data
 
 **How do I get premium, and what does it include?**
-Premium is purchased per-server on the [dashboard](https://strykerdevelopment.com). See the [Premium](premium.html) page for the full feature list.
+Premium is purchased per-server on the [dashboard](https://strykerdevelopment.com), and new subscribers get a 31-day free trial. Run `/premium` in your server to go straight to its premium page. See the [Premium](premium.html) page for the full feature list.
 
 **How long does it take for premium to sync?**
 Premium takes up to one hour to sync to the bots, if it takes longer than one hour please contact `ricostryker` on discord.
