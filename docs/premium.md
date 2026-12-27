@@ -58,6 +58,11 @@ Premium is purchased through the **web dashboard**:
 Premium applies **per server**, and it's active for the duration of your subscription. Once it's active, the premium
 features above become available immediately — no re-inviting the bot required.
 
+You can also buy it in the bot's Discord store, when the bot shows a buy button for it: use a premium command on a server
+without premium, and pick the button under the answer. Both ways give the same premium, in all our bots.
+
+Whoever bought premium in Discord manages it there, under **User Settings > Subscriptions**.
+
 > **Tip:** you can confirm a server's status at any time — premium-only commands will tell you if premium is required,
 > and your settings on the dashboard reflect what's unlocked.
 

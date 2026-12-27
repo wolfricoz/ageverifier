@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 
 from classes.jsonmaker import Configer
+from classes.dashboard import StorePurchases
 # from classes.databaseController import StaffDbTransactions
 from classes.singleton import Singleton
 from databases.transactions.ServerTransactions import ServerTransactions, as_utc
@@ -94,7 +95,8 @@ class AccessControl(metaclass=Singleton) :
 			result = self.is_premium(interaction.guild.id)
 			if not result :
 				await interaction.response.send_message(
-					"This command is premium only",
+					embed=StorePurchases.premium_embed(),
+					view=StorePurchases.premium_buttons(),
 					ephemeral=True
 				)
 			return result

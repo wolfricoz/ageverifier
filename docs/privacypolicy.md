@@ -6,7 +6,7 @@ nav_order: 13
 
 <h1 style="text-align: center">Privacy Policy</h1>
 
-_Last Updated: 18/12/2026_
+_Last Updated: 27/12/2026_
 
 # Introduction
 This privacy policy outlines how AgeVerifier ("we," "our," or "us") collects, uses, and protects your (the end user) personal data when you interact with the AgeVerifier bot. By using AgeVerifier, you agree to the terms and conditions of this policy.
@@ -73,6 +73,9 @@ The location and network details from these lookups are not stored. Only the sco
 
 ### Verification Page Progress
 When a user opens the verification page on our website, we record which guild and verification link it is for, the user's Discord ID, which steps of the page they reached, and when they opened, last used and completed it. This tells guilds where members drop out of the verification process, and it lets AgeVerifier send a one-time reminder by Discord direct message to members who opened the page but did not finish, if the guild has enabled that reminder.
+
+### Premium Bought in the Discord Store
+When a user buys premium for a guild in the Discord store, Discord tells us the user's Discord ID, the guild and whether the purchase is still running. We keep this on our website to give the guild the premium that was paid for (Article 6(1)(b) GDPR), and to tell the buyer when it was already paid for. It is permanently erased **90 days** after the purchase ended. Discord handles the payment, so we never receive payment details.
 
 ## Legal Basis for Data Collection
 We collect, store, and process user data under the lawful basis of **legitimate interest** (ensuring compliance with platform rules) and **user consent** when users interact with AgeVerifier.
