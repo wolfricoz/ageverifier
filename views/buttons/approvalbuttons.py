@@ -158,8 +158,8 @@ class ApprovalButtons(discord.ui.View) :
 			                           ephemeral=True)
 
 		await self.disable_buttons(interaction, button)
-		await self.load_data(interaction)
-		if self.age is None or self.dob is None or self.user is None :
+		user, dob, age = await self.load_data(interaction)
+		if age is None or dob is None or user is None :
 			await send_response(interaction,
 			                    'The bot has restarted and the data of this button is missing. Please use the command.',
 			                    ephemeral=True)
@@ -168,10 +168,10 @@ class ApprovalButtons(discord.ui.View) :
 		                    ephemeral=True)
 		# Share this with the age commands
 		try :
-			await LobbyProcess.approve_user(interaction.guild, self.user, self.dob, self.age, interaction.user.name)
+			await LobbyProcess.approve_user(interaction.guild, user, dob, age, interaction.user.name)
 		except PendingRemoval as e :
 			# followup, not send_response: the interaction is answered, and the fallback would post publicly.
-			await interaction.followup.send(e.staff_message(self.user.mention), ephemeral=True)
+			await interaction.followup.send(e.staff_message(user.mention), ephemeral=True)
 		except discord.NotFound :
 			await send_response(interaction, "User not found, please manually add them to the database.", ephemeral=True)
 
@@ -181,14 +181,12 @@ class ApprovalButtons(discord.ui.View) :
 		if not interaction.user.guild_permissions.manage_roles :
 			return await send_response(interaction, "You must have the \"manage_roles\" permission to execute this action!",
 			                           ephemeral=True)
-		if not await self.load_data(interaction) or self.user is None :
+		user, _, _ = await self.load_data(interaction)
+		if user is None :
 			await send_response(interaction,
 			                    'The bot has restarted and the data of this button is missing, or the member can no longer be found.',
 			                    ephemeral=True)
 			return
-		# This view is shared by every approval message, so the member and message are captured
-		# now: another approval can be handled while staff are still picking a reason.
-		user = self.user
 		approval_message = interaction.message
 
 		async def on_pick(pick_interaction: discord.Interaction, label: str, message: str) :
@@ -209,9 +207,8 @@ class ApprovalButtons(discord.ui.View) :
 		embed = approval_message.embeds[0] if approval_message.embeds else discord.Embed()
 		embed.color = discord.Color.red()
 		embed.add_field(name="Denied", value=f"{label}\n-# by {interaction.user.mention}, member {notified}", inline=False)
-		await self.disable_buttons(interaction, update=False)
 		try :
-			await approval_message.edit(embed=embed, view=self)
+			await approval_message.edit(embed=embed, view=self.card_view(disabled=True))
 		except discord.NotFound :
 			pass
 		await interaction.edit_original_response(content=f"{user.mention} was denied with **{label}** and {notified}.")
@@ -223,20 +220,21 @@ class ApprovalButtons(discord.ui.View) :
 			return await send_response(interaction, "You must have the \"manage_roles\" permission to execute this action!",
 			                           ephemeral=True)
 		await self.disable_buttons(interaction, button)
-		await self.load_data(interaction)
-		reason = await send_modal(interaction, confirmation="The user has been flagged",
-		                          title="Why should the user be ID Checked?", max_length=1500)
-		if self.user is None :
+		user, _, _ = await self.load_data(interaction)
+		if user is None :
 			await send_response(interaction,
 			                    'The bot has restarted and the data of this button is missing. Please manually report user to admins',
 			                    ephemeral=True)
+			return
+		reason = await send_modal(interaction, confirmation="The user has been flagged",
+		                          title="Why should the user be ID Checked?", max_length=1500)
 		await send_response(interaction, 'User flagged for manual ID.', ephemeral=True)
 		flag_reason = f"manually flagged by {interaction.user.name} with reason: {reason}"
-		if VerificationTransactions().set_idcheck_to_true(self.user.id, flag_reason, server=interaction.guild.name) :
-			await notify_added_to_id_list(self.user, interaction.guild.name, flag_reason)
-		JoinHistoryTransactions().update(self.user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
-		await IdCheck.send_id_log(interaction.guild, self.user, reason, interaction.client)
-		await interaction.message.edit(view=self)
+		if VerificationTransactions().set_idcheck_to_true(user.id, flag_reason, server=interaction.guild.name) :
+			await notify_added_to_id_list(user, interaction.guild.name, flag_reason)
+		JoinHistoryTransactions().update(user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
+		await IdCheck.send_id_log(interaction.guild, user, reason, interaction.client)
+		await interaction.message.edit(view=self.card_view(disabled=True))
 
 		return
 
@@ -247,11 +245,12 @@ class ApprovalButtons(discord.ui.View) :
 			return await send_response(interaction, "You must have the \"manage_roles\" permission to execute this action!",
 			                           ephemeral=True)
 		await self.disable_buttons(interaction, button)
-		await self.load_data(interaction)
-		if self.user is None :
+		user, _, _ = await self.load_data(interaction)
+		if user is None :
 			await send_response(interaction,
 			                    'The bot has restarted and the data of this button is missing. Please manually report user to admins',
 			                    ephemeral=True)
+			return
 		await send_response(interaction, 'User flagged for NSFW Warning.', ephemeral=True)
 		warning = f"""**NSFW Warning**\n
 Hello, this is the moderation team for {interaction.guild.name}. As Discord TOS prohibits NSFW content anywhere that can be accessed without an age gate, we will have to ask that you inspect your profile and remove any NSFW content. This includes but is not limited to: 
@@ -264,7 +263,7 @@ Hello, this is the moderation team for {interaction.guild.name}. As Discord TOS 
 * and NSFW game activity. 
 
 Once you've made these changes you may resubmit your age and date of birth. Thank you for your cooperation."""
-		await self.user.send(warning)
+		await user.send(warning)
 		await self.disable_buttons(interaction, button)
 
 		return
@@ -273,17 +272,18 @@ Once you've made these changes you may resubmit your age and date of birth. Than
 	                   custom_id="store_dob_left")
 	async def add_to_db(self, interaction: discord.Interaction, button: discord.ui.Button) :
 		"""Adds user to db"""
-		await self.load_data(interaction)
 		if not interaction.user.guild_permissions.manage_roles :
 			return await send_response(interaction, "You must have the \"manage_roles\" permission to execute this action!",
 			                           ephemeral=True)
 		age_log = ConfigData().get_key_int(interaction.guild.id, "age_log")
-		await self.disable_buttons(interaction, button, disable_add=True)
-		if self.user is None :
+		await self.disable_buttons(interaction, button)
+		user, dob, _ = await self.load_data(interaction)
+		if user is None :
 			await send_response(interaction,
 			                    'The bot has restarted and the data of this button is missing. Please add the user manually.',
 			                    ephemeral=True)
-		await LobbyProcess.age_log(self.user.id, self.dob, interaction)
+			return
+		await LobbyProcess.age_log(user.id, dob, interaction)
 		await interaction.message.add_reaction("✅")
 		await send_response(interaction, 'User added to database and this message will be deleted in 3 minutes.',
 		                    ephemeral=True)
@@ -297,34 +297,37 @@ Once you've made these changes you may resubmit your age and date of birth. Than
 
 	@discord.ui.button(label="reactivate buttons", custom_id="reactivate_buttons", style=discord.ButtonStyle.secondary)
 	async def reactivate_buttons(self, interaction: discord.Interaction, button: discord.ui.button) :
-		for child in self.children :
-			child.disabled = False
-		await interaction.message.edit(view=self)
+		await interaction.message.edit(view=self.card_view(disabled=False))
 
-	async def disable_buttons(self, interaction, button: discord.ui.Button = None, update=True, disable_add=False) :
+	def card_view(self, disabled: bool) -> "ApprovalButtons" :
+		"""A new view for one card. This view can be shared by every card, so its own buttons are never changed."""
+		view = ApprovalButtons(age=self.age, dob=self.dob, user=self.user, reverify=self.reverify, alts=self.alts,
+		                       risk=self.risk)
+		for child in view.children :
+			child.disabled = disabled and child.custom_id not in ("reactivate_buttons", "store_dob_left")
+		return view
+
+	async def disable_buttons(self, interaction, button: discord.ui.Button = None) :
 		"""disables buttons"""
-		for child in self.children :
-			if child.custom_id in ["reactivate_buttons", "store_dob_left"] :
-				continue
-			child.disabled = True
+		await interaction.message.edit(view=self.card_view(disabled=True))
 
-		if not update :
-			return
-		await interaction.message.edit(view=self)
+	async def load_data(self, interaction: discord.Interaction) -> tuple[discord.User | discord.Member | None, str | None, int | None] :
+		"""The user, dob and age of the card that was pressed; the user is None when they can't be found.
 
-	async def load_data(self, interaction: discord.Interaction) :
+		Returned, never stored on self: after a restart one view serves every card in every server, so
+		another press can come in at any await. Callbacks keep the result in local variables."""
 		if len(interaction.message.embeds) < 1 :
-			return False
+			return None, None, None
 
 		embed = interaction.message.embeds[0]
 		logging.debug(embed.footer.text)
 		data = LobbyDataTransactions().read(embed.footer.text)
-		self.user = interaction.guild.get_member(data.uid)
-		if self.user is None :
+		if data is None :
+			return None, None, None
+		user = interaction.guild.get_member(data.uid)
+		if user is None :
 			try :
-				self.user = await interaction.client.fetch_user(data.uid)
-			except :
-				self.user = None
-		self.dob = Encryption().decrypt(data.dob)
-		self.age = data.age
-		return True
+				user = await interaction.client.fetch_user(data.uid)
+			except Exception :
+				user = None
+		return user, Encryption().decrypt(data.dob), data.age

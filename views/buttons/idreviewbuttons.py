@@ -11,39 +11,36 @@ from views.modals.inputmodal import send_modal
 class IdReviewButton(discord.ui.View) :
 	def __init__(self, reverify: bool =False) :
 		super().__init__(timeout=None)
-		self.member: discord.Member = None
 		self.reverify = reverify
 
 	custom_id = "id_review_buttons"
 
 	@discord.ui.button(label="Review ID", style=discord.ButtonStyle.blurple, custom_id="id_review")
 	async def idverify(self, interaction: discord.Interaction, button: discord.ui.Button) :
-		if not await self.load_data(interaction) :
+		member = await self.load_data(interaction)
+		if member is None :
 			return await send_response(interaction, "Could not load user data from message!", ephemeral=True)
 		if not interaction.user.guild_permissions.administrator :
 			return await send_response(interaction, "You must have the administrator permission to execute this action!",
 			                           ephemeral=True)
-		idcheck = VerificationTransactions().get_id_info(self.member.id)
+		idcheck = VerificationTransactions().get_id_info(member.id)
 		if not idcheck :
-			return await send_response(interaction, f"No ID verification request found for <@{self.member.id}>",
+			return await send_response(interaction, f"No ID verification request found for <@{member.id}>",
 			                           ephemeral=True)
 		if not idcheck.idmessage :
 			return await send_response(interaction,
-			                           f"ID verification message expired for <@{self.member.id}>, we hold these up to 7 days.",
+			                           f"ID verification message expired for <@{member.id}>, we hold these up to 7 days.",
 			                           ephemeral=True)
 
-		if not self.member:
-			return await send_response(interaction, "Could not find the member in the guild!", ephemeral=True)
-
 		# fetch the image from DMs
-		if not self.member.dm_channel :
-			await self.member.create_dm()
+		if not member.dm_channel :
+			await member.create_dm()
 
 
-		message = await self.member.dm_channel.fetch_message(idcheck.idmessage)
+		message = await member.dm_channel.fetch_message(idcheck.idmessage)
 		logging.info(f"[ID Review] {interaction.user}({interaction.user.id}) viewed the ID of "
-		             f"{self.member.id} in {interaction.guild.name}({interaction.guild.id})")
-		await send_response(interaction, f"Here is the ID verification request for <@{self.member.id}>\n"
+		             f"{member.id} in {interaction.guild.name}({interaction.guild.id})")
+		await send_response(interaction, f"Here is the ID verification request for <@{member.id}>\n"
 		                                 f"{message.attachments[0].url}", ephemeral=True)
 
 	@discord.ui.button(label="Confirm Date of Birth", style=discord.ButtonStyle.green, custom_id="confirm_dob")
@@ -51,11 +48,13 @@ class IdReviewButton(discord.ui.View) :
 		if not interaction.user.guild_permissions.administrator :
 			return await send_response(interaction, "You must have the administrator permission to execute this action!",
 			                           ephemeral=True)
-		await self.load_data(interaction)
+		member = await self.load_data(interaction)
+		if member is None :
+			return await send_response(interaction, "Could not load user data from message!", ephemeral=True)
 
 		from views.modals.idverify import IdVerifyModal
 
-		await interaction.response.send_modal(IdVerifyModal(self.member, interaction.message, reverify=self.reverify))
+		await interaction.response.send_modal(IdVerifyModal(member, interaction.message, reverify=self.reverify))
 		return None
 
 	@discord.ui.button(label="Decline ID", style=discord.ButtonStyle.red, custom_id="decline_id")
@@ -63,36 +62,40 @@ class IdReviewButton(discord.ui.View) :
 		if not interaction.user.guild_permissions.administrator :
 			return await send_response(interaction, "You must have the administrator permission to execute this action!",
 			                           ephemeral=True)
-		if not await self.load_data(interaction) :
+		member = await self.load_data(interaction)
+		if member is None :
 			return await send_response(interaction, "Could not load user data from message!", ephemeral=True)
 
 		await send_modal(interaction, title="Decline ID Verification",
-		                 confirmation=f"Thank you for providing a reason for declining the ID verification for <@{self.member.id}>.")
-		idcheck = VerificationTransactions().get_id_info(self.member.id)
+		                 confirmation=f"Thank you for providing a reason for declining the ID verification for <@{member.id}>.")
+		idcheck = VerificationTransactions().get_id_info(member.id)
 
 		logging.info(f"[ID Decline] {interaction.user}({interaction.user.id}) declined the ID of "
-		             f"{self.member.id} in {interaction.guild.name}({interaction.guild.id})")
+		             f"{member.id} in {interaction.guild.name}({interaction.guild.id})")
 		await send_response(interaction,
-		                    f"Declined ID verification for: <@{self.member.id}> by {interaction.user.mention}", )
+		                    f"Declined ID verification for: <@{member.id}> by {interaction.user.mention}", )
 		if idcheck.idmessage :
 			try :
 				from classes.idcheck import IdCheck
-				await IdCheck.remove_idmessage(self.member, idcheck)
+				await IdCheck.remove_idmessage(member, idcheck)
 
 			except (discord.NotFound, discord.Forbidden) as e :
-				logging.info(f"Could not delete previous ID message for {self.member.id}: {e}")
-		await send_message(self.member,
+				logging.info(f"Could not delete previous ID message for {member.id}: {e}")
+		await send_message(member,
 		                   "Your ID verification has been declined by the server staff with the following reason:\n")
 		await interaction.message.delete()
 		return None
 
-	async def load_data(self, interaction: discord.Interaction) -> bool :
+	async def load_data(self, interaction: discord.Interaction) -> discord.Member | None :
+		"""The member of the review that was pressed. Returned, never stored on self: one view serves every
+		review in every server, so another press can come in at any await."""
 		if len(interaction.message.embeds) < 1 :
-			return False
-		self.member = interaction.guild.get_member(int(interaction.message.embeds[0].footer.text))
-		if not self.member :
+			return None
+		user_id = int(interaction.message.embeds[0].footer.text)
+		member = interaction.guild.get_member(user_id)
+		if member is None :
 			try :
-				self.member = await interaction.guild.fetch_member(int(interaction.message.embeds[0].footer.text))
+				member = await interaction.guild.fetch_member(user_id)
 			except Exception :
-				return False
-		return True
+				return None
+		return member

@@ -14,7 +14,6 @@ from views.buttons.idwithdrawbutton import attach_withdraw_button
 class IdSubmitButton(discord.ui.View) :
 	def __init__(self, user_initiated: bool = False, reverify = False) :
 		super().__init__(timeout=None)
-		self.guild = None
 		self.user_initiated = user_initiated
 		self.reverify = reverify
 
@@ -36,10 +35,11 @@ class IdSubmitButton(discord.ui.View) :
 			await interaction.response.defer()
 		except discord.HTTPException as e:
 			logging.info(f"Could not defer the ID submit interaction for {interaction.user.id}: {e}")
-		if not await self.load_data(interaction):
+		guild, reverify = await self.load_data(interaction)
+		if guild is None:
 			await send_response(interaction, "Could not load guild data from message. Please contact the developer.", ephemeral=True)
 			return
-		if interaction.user not in self.guild.members:
+		if interaction.user not in guild.members:
 			await send_response(interaction, "You are not a member of this server.", ephemeral=True)
 			return
 		try:
@@ -60,8 +60,8 @@ class IdSubmitButton(discord.ui.View) :
 			return await send_response(interaction, "Too many attachments attached to this message, please send only 1 image.")
 
 		channel_key = "approval_channel" if self.user_initiated else "verification_failure_log"
-		mod_channel: discord.TextChannel = self.guild.get_channel_or_thread(
-			ConfigData().get_key_int_or_zero(self.guild.id, channel_key))
+		mod_channel: discord.TextChannel = guild.get_channel_or_thread(
+			ConfigData().get_key_int_or_zero(guild.id, channel_key))
 		if mod_channel is None:
 			await send_response(interaction, f"This server's {describe_setting(channel_key)} is not set, please contact the server staff.", ephemeral=True)
 			return
@@ -87,7 +87,7 @@ class IdSubmitButton(discord.ui.View) :
 				files=[await attachment.to_file()]
 			)
 		except discord.HTTPException as e:
-			logging.error(f"Failed to store ID copy for {interaction.user.id} in {self.guild.name}: {e}", exc_info=True)
+			logging.error(f"Failed to store ID copy for {interaction.user.id} in {guild.name}: {e}", exc_info=True)
 			await send_response(
 				interaction,
 				"We couldn't store your ID — Discord rejected the upload, most likely because the file is too large. "
@@ -105,7 +105,7 @@ class IdSubmitButton(discord.ui.View) :
 			VerificationTransactions().add_idcheck(interaction.user.id, idcheck=False)
 			VerificationTransactions().update_verification(interaction.user.id, idmessage=message.id)
 		except Exception as e:
-			logging.error(f"Failed to update ID record for {interaction.user.id} in {self.guild.name}: {e}", exc_info=True)
+			logging.error(f"Failed to update ID record for {interaction.user.id} in {guild.name}: {e}", exc_info=True)
 			await send_message(mod_channel, f"[ID record fail] Failed to update ID record, continuing verification.")
 		embed = discord.Embed(
 			title="ID Verification Submission",
@@ -117,53 +117,56 @@ class IdSubmitButton(discord.ui.View) :
 			value="Do not share this ID outside of staff members responsible for verification or save this ID. Abuse will be grounds for immediate blacklisting.",
 			inline=False
 		)
-		if self.reverify:
+		if reverify:
 			embed.add_field(name="Reverify", value="true")
 		embed.set_footer(text=interaction.user.id)
-		staff_message = await mod_channel.send(f"{interaction.user.mention} has submitted an ID for verification.", embed=embed, view=IdReviewButton(reverify=self.reverify))
+		staff_message = await mod_channel.send(f"{interaction.user.mention} has submitted an ID for verification.", embed=embed, view=IdReviewButton(reverify=reverify))
 		await attach_withdraw_button(message, staff_message)
 		await send_response(interaction, "Your ID submission has been sent to the server staff for review. You will be notified once the review is complete.", ephemeral=True)
 		await self.disable_buttons(interaction)
 
 	@discord.ui.button(label="Decline ID Verification", style=discord.ButtonStyle.red, custom_id="id_decline")
 	async def iddecline(self, interaction: discord.Interaction, button: discord.ui.Button):
-		if not await self.load_data(interaction):
+		guild, _ = await self.load_data(interaction)
+		if guild is None:
 			await send_response(interaction, "Could not load guild data from message. Please contact the developer.", ephemeral=True)
 			return
-		if interaction.user not in self.guild.members:
+		if interaction.user not in guild.members:
 			await send_response(interaction, "You are not a member of this server.", ephemeral=True)
 			return
 		await send_response(interaction, f"{interaction.user.mention} You have declined to submit ID verification. You will not be able to proceed with verification without submitting ID. If you change your mind, you can click the 'Submit ID' button again.", ephemeral=True)
-		mod_channel = self.guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(self.guild.id, "approval_channel"))
+		mod_channel = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "approval_channel"))
 		if mod_channel is None:
 			await send_response(interaction, f"This server's {describe_setting('approval_channel')} is not set, please contact the server staff.", ephemeral=True)
 			return
 		await mod_channel.send(f"{interaction.user.mention} ({interaction.user.id}) has declined to submit ID verification.")
 
 	async def disable_buttons(self, interaction: discord.Interaction):
-		for item in self.children:
+		view = IdSubmitButton(self.user_initiated, self.reverify)
+		for item in view.children:
 			item.disabled = True
 		try:
-			await interaction.message.edit(view=self)
+			await interaction.message.edit(view=view)
 		except Exception:
 			pass
 
-	async def load_data(self, interaction: discord.Interaction) -> bool:
+	async def load_data(self, interaction: discord.Interaction) -> tuple[discord.Guild | None, bool]:
+		"""The server the ID is for (None when it can't be found) and whether this is a reverification.
+
+		Returned, never stored on self: one view serves every request, and members get up to 10 minutes to
+		send their ID, so other presses come in while this one waits."""
 		if len(interaction.message.embeds) < 1:
-			return False
+			return None, False
 		embed = interaction.message.embeds[0]
 
 		if not embed.footer.text or not embed.footer.text.isnumeric():
-			return False
+			return None, False
 
-		self.guild = interaction.client.get_guild(int(embed.footer.text))
-		for field in embed.fields:
-			if field.name == "Reverify":
-				self.reverify = True
-
-		if not self.guild :
+		reverify = self.reverify or any(field.name == "Reverify" for field in embed.fields)
+		guild = interaction.client.get_guild(int(embed.footer.text))
+		if not guild:
 			try:
-				self.guild = await interaction.client.fetch_guild(int(embed.footer.text))
+				guild = await interaction.client.fetch_guild(int(embed.footer.text))
 			except Exception:
-				return False
-		return True
+				return None, False
+		return guild, reverify
