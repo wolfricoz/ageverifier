@@ -20,6 +20,7 @@ Request a copy of your data or its removal, in compliance with GDPR. Available t
 When you use this command, we'll walk you through the next steps. Your data will be marked for deletion and permanently removed after a 30-day grace period.
 This action is in accordance with your rights under GDPR.
 
+This also works if you never verified your age: everything we store about you is removed.
 Verifying your age will cancel the removal process, abuse of this feature may result in blacklisting.
 
 **Permissions:**

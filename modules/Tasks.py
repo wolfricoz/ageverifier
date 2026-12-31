@@ -480,13 +480,16 @@ class Tasks(commands.Cog) :
 				continue
 			Queue().add(scheduled_cleanup(guild, days), 0)
 
-	@app_commands.command(name="expirecheck")
-	@app_commands.checks.has_permissions(administrator=True)
+	# The check covers the records of every server, so it isn't for the administrators of one.
+	@dev_guild_only
+	@app_commands.command(name="expirecheck", description="[DEV] Starts the expired-data check for all servers now")
+	@check_access()
 	async def expirecheck(self, interaction: discord.Interaction) :
 		"""
-		This command allows an administrator to manually start the process of checking for expired user data.
-		Normally, this check runs automatically every 12 hours. This is useful if you want to force an immediate data cleanup.
-		You must have Administrator permissions to use this command.
+		[DEV] Starts the check for expired user data now, instead of waiting for its run every 12 hours.
+
+		**Permissions:**
+		- `Developer`
 		"""
 		# restart() only schedules the run; it finishes in the background, so there is no result to report here.
 		self.check_users_expiration.restart()

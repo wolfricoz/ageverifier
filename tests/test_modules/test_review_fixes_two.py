@@ -1,4 +1,5 @@
 """Regressions for the second review round of 2026-12-31, one class per bug or group of related bugs."""
+import logging
 import os
 import tempfile
 import unittest
@@ -18,8 +19,11 @@ import modules.Config as config_module
 import modules.Lobby as lobby_module
 import modules.Notes as notes_module
 import modules.Tasks as tasks_module
+import modules.gdpr as gdpr_module
+import modules.logs as logs_module
 from classes import charts, helpers, invitecleanup, lobbyprocess
 from classes.AgeCalculations import AgeCalculations
+from classes.configsetup import ConfigSetup
 from classes.encryption import Encryption
 from classes.lobby import Clean, JoinRequirements as join_module
 from classes.support import RetentionPolicy
@@ -262,16 +266,121 @@ class TestRaidPurge(PatchCase) :
 		self.assertIn("member1", answer)
 
 
-class TestLogRotation(unittest.TestCase) :
-	def test_the_file_names_are_the_ones_python_deletes(self) :
-		from logging.handlers import TimedRotatingFileHandler
-		self.assertNotIn("file_handler.suffix =", (ROOT / "modules" / "logs.py").read_text(encoding="utf-8"))
-		with tempfile.TemporaryDirectory() as folder :
-			handler = TimedRotatingFileHandler(os.path.join(folder, "log.txt"), when="midnight", backupCount=7, delay=True)
-			for day in range(1, 13) :
-				Path(folder, f"log.txt.{datetime(2026, 1, day).strftime(handler.suffix)}").touch()
-			self.assertEqual(len(handler.getFilesToDelete()), 5)
-			handler.close()
+class TestLogRetention(unittest.TestCase) :
+	FORMATS = ("log.txt.%Y-%m-%d", "log.txt.%m-%d-%Y", "log-%m-%d-%Y.txt")
+
+	def setUp(self) :
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.folder = Path(folder.name)
+
+	def add(self, days_ago) :
+		names = [(datetime.now() - timedelta(days=days_ago)).strftime(name) for name in self.FORMATS]
+		for name in names :
+			(self.folder / name).touch()
+		return names
+
+	def left(self) :
+		return {path.name for path in self.folder.iterdir()}
+
+	def test_old_files_go_under_every_name_the_bot_used(self) :
+		kept = {*self.add(1), *self.add(7), "log.txt", "log.txt.99-99-2020", "log.txt.01-01-2020.bak", "notes-01-01-2020.txt"}
+		for name in kept :
+			(self.folder / name).touch()
+		self.add(8)
+		self.add(200)
+		self.assertEqual(logs_module.delete_old_logs(str(self.folder), 7), 6)
+		self.assertEqual(self.left(), kept)
+
+	def test_a_file_that_cannot_be_deleted_does_not_keep_the_others(self) :
+		self.add(30)
+		remove = os.remove
+		with patch.object(logs_module.os, "remove", side_effect=[PermissionError("in use"), None, None]) as removes :
+			self.assertEqual(logs_module.delete_old_logs(str(self.folder), 7), 2)
+		self.assertEqual(removes.call_count, 3)
+		self.assertIs(os.remove, remove)
+
+	def test_the_midnight_rollover_deletes_too(self) :
+		self.add(30)
+		handler = logs_module.DailyLogHandler(str(self.folder / "log.txt"))
+		self.addCleanup(handler.close)
+		handler.emit(logging.LogRecord("bot", logging.INFO, "", 0, "a line", None, None))
+		handler.doRollover()
+		handler.close()
+		# Yesterday's file, named by Python, is one that the cleanup recognises.
+		rotated = self.left() - {"log.txt"}
+		self.assertEqual(len(rotated), 1)
+		self.assertIsNotNone(logs_module.log_file_date(rotated.pop()))
+
+
+class TestExpireCheck(PatchCase) :
+	def test_only_the_developer_can_start_it(self) :
+		command = tasks_module.Tasks.expirecheck
+		self.assertEqual(len(command.checks), 1)
+		with patch.dict(os.environ, {"DEVELOPER" : "5"}) :
+			for user_id, allowed in ((5, True), (6, False)) :
+				admin = SimpleNamespace(user=SimpleNamespace(id=user_id), permissions=discord.Permissions.all())
+				self.assertIs(command.checks[0](admin), allowed)
+
+
+class TestAutoSetupLobby(PatchCase) :
+	def channel(self, name, public) :
+		channel = MagicMock(set_permissions=AsyncMock(), edit=AsyncMock())
+		channel.name = name
+		channel.permissions_for.return_value.view_channel = public
+		return channel
+
+	async def create(self, *existing) :
+		guild = MagicMock(text_channels=list(existing))
+		category = MagicMock(create_text_channel=AsyncMock(return_value=self.channel("new", False)))
+		setup = ConfigSetup()
+		return setup, category.create_text_channel, await setup.create_lobby(guild, category)
+
+	async def test_a_private_lobby_is_left_alone(self) :
+		private = self.channel("lobby", False)
+		setup, create, lobby = await self.create(private)
+		private.set_permissions.assert_not_awaited()
+		private.edit.assert_not_awaited()
+		self.assertEqual(create.await_args.kwargs["name"], "verification-lobby")
+		self.assertIsNot(lobby, private)
+		lobby.set_permissions.assert_awaited_once()
+		self.assertIn("private", setup.lobby_note)
+
+	async def test_running_setup_again_uses_the_lobby_it_made(self) :
+		made = self.channel("verification-lobby", True)
+		_, create, lobby = await self.create(self.channel("lobby", False), made)
+		self.assertIs(lobby, made)
+		create.assert_not_awaited()
+
+	async def test_a_public_lobby_is_used_as_it_is(self) :
+		public = self.channel("lobby", True)
+		_, create, lobby = await self.create(public)
+		self.assertIs(lobby, public)
+		create.assert_not_awaited()
+		public.set_permissions.assert_not_awaited()
+
+	async def test_without_one_a_public_lobby_is_made(self) :
+		setup, create, lobby = await self.create()
+		self.assertEqual(create.await_args.kwargs["name"], "lobby")
+		self.assertIs(lobby.set_permissions.await_args.kwargs["read_messages"], True)
+		self.assertIsNone(setup.lobby_note)
+
+
+class TestRemovalWithoutDateOfBirth(DatabaseCase) :
+	async def removal(self, uid) :
+		send = self.patch(gdpr_module, "send_response", new=AsyncMock())
+		await gdpr_module.gdpr.removal.callback(MagicMock(), SimpleNamespace(user=SimpleNamespace(id=uid)))
+		return send.await_args
+
+	async def test_a_record_without_one_can_be_removed(self) :
+		uid = uidgenerator().create()
+		UserTransactions().add_user_empty(uid)
+		self.assertIsInstance((await self.removal(uid)).kwargs["view"], gdpr_module.GDPRRemoval)
+
+	async def test_nobody_on_record_has_nothing_to_remove(self) :
+		answer = await self.removal(uidgenerator().create())
+		self.assertNotIn("view", answer.kwargs)
+		self.assertIn("nothing to remove", answer.args[1])
 
 
 class TestInviteTracking(PatchCase) :

@@ -109,6 +109,8 @@ class ConfigSetup :
 		# one server's channel ids into another server's config-change log.
 		self.changes = {}
 		self.verify_button_channel = None
+		# Set when auto setup made its own lobby because the existing one is private.
+		self.lobby_note = None
 
 	async def manual(self, bot, interaction: discord.Interaction, channelchoices: dict, rolechoices: dict,
 	                 messagechoices: dict) :
@@ -275,10 +277,7 @@ class ConfigSetup :
 						# This is your lobby channel, where the lobby welcome message will be posted.
 						# This is also where the verification process will start; this is where new users should interact with the bot.
 						# this channel should be open to everyone.
-						channel = await self.create_channel(guild, category, "lobby",
-						                                    "This is where the users enter your server and are welcomed.")
-						# await self.add_roles_to_channel(channel, roles)
-						await channel.set_permissions(guild.default_role, read_messages=True, send_messages=True)
+						channel = await self.create_lobby(guild, category)
 
 					case "age_log" :
 						# This is the channel where the lobby logs will be posted.
@@ -411,6 +410,24 @@ class ConfigSetup :
 			await existing.set_permissions(guild.default_role, view_channel=False)
 		return await self.create_channel(guild, category, name, description, overwrites=hidden)
 
+	async def create_lobby(self, guild, category) :
+		"""The channel new members see: an existing lobby that @everyone can already see, or else a new one.
+
+		A private channel named lobby is never opened: it can hold anything, and its history would become public."""
+		names = ("lobby", "verification-lobby")
+		existing = [channel for name in names for channel in guild.text_channels if channel.name == name]
+		for channel in existing :
+			if channel.permissions_for(guild.default_role).view_channel :
+				return channel
+		name = names[0]
+		if existing :
+			name = names[1]
+			self.lobby_note = "Your existing lobby channel is private, so it was left alone and a new lobby was made."
+		channel = await category.create_text_channel(
+			name=name, topic="This is where the users enter your server and are welcomed.")
+		await channel.set_permissions(guild.default_role, read_messages=True, send_messages=True)
+		return channel
+
 	async def create_channel(self, guild, category, name, description=None, overwrites=None) :
 		channel = get(guild.text_channels, name=name)
 		if not channel :
@@ -440,13 +457,18 @@ class ConfigSetup :
 		await self.set_messages(guild, messagechoices)
 		await self.post_verify_button(guild)
 		lobby_mod = guild.get_channel_or_thread(ConfigData().get_key_int(guild.id, "approval_channel"))
-		Queue().add(send_message(lobby_mod, f"## Auto Setup for {guild.name} has been completed!"), 0)
-		Queue().add(send_message(guild.owner, f"## Auto Setup for {guild.name} has been completed!"), 0)
+		text = f"## Auto Setup for {guild.name} has been completed!"
+		if self.lobby_note :
+			text += f"\n{self.lobby_note}"
+		Queue().add(send_message(lobby_mod, text), 0)
+		Queue().add(send_message(guild.owner, text), 0)
 		Queue().add(ConfigUtils.log_change(guild, self.changes, user_name="Dashboard"), 1)
 
 	def done_message(self, guild: discord.Guild, setup_type: str) -> str :
 		"""Tells staff what setup did, where the permission check lands, and what is left to do."""
 		lines = ["✅ The config has been set up."]
+		if self.lobby_note :
+			lines.append(self.lobby_note)
 		if self.verify_button_channel is not None :
 			lines.append(f"The verify button is posted in {self.verify_button_channel.mention}.")
 		else :

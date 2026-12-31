@@ -13,9 +13,11 @@ import io
 import logging
 import os
 import queue
+import re
 import threading
 import time
 import traceback
+from datetime import date, datetime, timedelta
 from logging.handlers import MemoryHandler, QueueHandler, QueueListener, TimedRotatingFileHandler
 from sys import platform
 from typing import Optional
@@ -46,6 +48,15 @@ LOG_FLUSH_INTERVAL = min(max(env_int("LOG_FLUSH_INTERVAL", 10), 5), 30)
 # Max records to buffer before forcing a flush (a safety cap; the timer normally
 # drives flushing well before this is reached).
 LOG_BUFFER_CAPACITY = env_int("LOG_BUFFER_CAPACITY", 5000)
+# How many days a dated log file is kept, at least 1.
+LOG_RETENTION_DAYS = max(env_int("LOG_RETENTION_DAYS", 7), 1)
+# Every name the bot has given a dated log file: log.txt.YYYY-MM-DD now, and the older log.txt.MM-DD-YYYY
+# and log-MM-DD-YYYY.txt.
+DATED_LOG_NAMES = (
+	(re.compile(r"log\.txt\.(\d{4}-\d{2}-\d{2})"), "%Y-%m-%d"),
+	(re.compile(r"log\.txt\.(\d{2}-\d{2}-\d{4})"), "%m-%d-%Y"),
+	(re.compile(r"log-(\d{2}-\d{2}-\d{4})\.txt"), "%m-%d-%Y"),
+)
 # Optional base URL to build a clickable Sentry link from an event id, e.g.
 # https://your-org.sentry.io/issues/?query=
 SENTRY_URL = os.getenv("SENTRY_URL")
@@ -84,6 +95,58 @@ def _shutdown_logging() -> None:
 
 
 # ============================================================
+def log_file_date(name: str) -> Optional[date]:
+	"""The day in a dated log file's name, or None for any other file."""
+	for pattern, date_format in DATED_LOG_NAMES:
+		match = pattern.fullmatch(name)
+		if match is None:
+			continue
+		try:
+			return datetime.strptime(match.group(1), date_format).date()
+		except ValueError:
+			return None
+	return None
+
+
+# ============================================================
+def delete_old_logs(folder: str = LOG_DIR, days: int = LOG_RETENTION_DAYS) -> int:
+	"""Deletes the dated log files that are more than `days` days old and returns how many. Never raises."""
+	cutoff = date.today() - timedelta(days=days)
+	deleted = 0
+	try:
+		names = os.listdir(folder)
+	except OSError as e:
+		logging.warning(f"Could not look for old log files: {e}")
+		return 0
+	for name in names:
+		day = log_file_date(name)
+		if day is None or day >= cutoff:
+			continue
+		try:
+			os.remove(os.path.join(folder, name))
+			deleted += 1
+		except OSError as e:
+			logging.warning(f"Could not delete the old log file {name}: {e}")
+	if deleted:
+		logging.info(f"Deleted {deleted} log file(s) older than {days} days.")
+	return deleted
+
+
+# ============================================================
+class DailyLogHandler(TimedRotatingFileHandler):
+	"""Starts a new log file at midnight and deletes the old ones."""
+
+	def __init__(self, filename: str):
+		# backupCount=0: Python's own cleanup misses the older file names, so delete_old_logs does it.
+		# delay=True so the file is only opened on first write.
+		super().__init__(filename, when="midnight", backupCount=0, encoding="utf-8", delay=True)
+
+	def doRollover(self) -> None:
+		super().doRollover()
+		delete_old_logs(os.path.dirname(self.baseFilename))
+
+
+# ============================================================
 def setup_logging() -> None:
 	"""Configures batched, non-blocking file + stream logging. Idempotent."""
 	global _LOGGING_CONFIGURED, _listener, _memory_handler, _flush_thread
@@ -97,13 +160,7 @@ def setup_logging() -> None:
 	os.makedirs(LOG_DIR, exist_ok=True)
 	formatter = logging.Formatter('%(asctime)s:%(name)s:%(levelname)s: %(message)s')
 
-	# Rotates at midnight, keeps a week of history, and prunes old files for us
-	# (replaces the old manual filename parsing + deletion loop). delay=True so the
-	# file is only opened on first write.
-	file_handler = TimedRotatingFileHandler(
-		LOG_FILE, when="midnight", backupCount=7, encoding="utf-8", delay=True
-	)
-	# Leave the suffix alone: Python only deletes old files whose name ends in its own YYYY-MM-DD.
+	file_handler = DailyLogHandler(LOG_FILE)
 	file_handler.setFormatter(formatter)
 
 	# Batch file writes: hold records in memory and flush on a timer (below), when
@@ -145,6 +202,7 @@ def setup_logging() -> None:
 		"----------------------------------------------------",
 		time.strftime('%c %Z'),
 	)
+	delete_old_logs()
 	_LOGGING_CONFIGURED = True
 
 

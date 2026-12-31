@@ -31,6 +31,7 @@ class gdpr(commands.GroupCog, description="Commands related to your data and pri
 		When you use this command, we'll walk you through the next steps. Your data will be marked for deletion and permanently removed after a 30-day grace period.
 		This action is in accordance with your rights under GDPR.
 
+		This also works if you never verified your age: everything we store about you is removed.
 		Verifying your age will cancel the removal process, abuse of this feature may result in blacklisting.
 
 		**Permissions:**
@@ -46,13 +47,13 @@ class gdpr(commands.GroupCog, description="Commands related to your data and pri
 			return
 
 		user = UserTransactions().get_user(interaction.user.id)
-		if user is None or user.date_of_birth is None :
-			await send_response(interaction, "We have no date of birth stored for you, so there is no verification to remove. "
-			                                 "`/gdpr data` shows everything we do store about you.", ephemeral=True)
+		if user is None :
+			await send_response(interaction, "No data found for you, so there is nothing to remove.", ephemeral=True)
 			return
+		# Without a date of birth there can still be join history, an ID check or notes to remove.
 		text = """You have requested to have your data removed under GDPR. 
 
-- AgeVerifier can no longer confirm your age, so we will tell the servers that verified you.  
+- If a server verified your age with AgeVerifier, we can no longer confirm it and will tell that server.  
 - Your data will be **hidden for 30 days** before being permanently deleted.  
 - If you submit your date of birth again during this time, the removal process will be **canceled**.  
 
