@@ -10,4 +10,4 @@ class Onboarding :
 
 	async def join_message(self, channel: discord.TextChannel | discord.Member) :
 		Queue().add(send_message(channel,
-		                         f" ", view=OnboardingLayout()))
+		                         f" ", view=OnboardingLayout(channel.guild.id)))

@@ -47,6 +47,7 @@ from views.buttons.idverifybutton import IdVerifyButton
 from views.buttons.premiumbutton import PremiumOfferButton
 from views.buttons.reverifybutton import ReVerifyButton
 from views.buttons.verifybutton import VerifyButton
+from views.v2.HelpLayout import HelpPageButton, HelpSelect
 from views.v2.OnboardingLayout import OnboardingLayout
 
 if os.getenv("KEY") is None :
@@ -293,7 +294,7 @@ async def setup_hook() :
 	bot.add_view(dobentry())
 	bot.add_view(IdSubmitButton())
 	bot.add_view(IdReviewButton())
-	bot.add_dynamic_items(IdWithdrawButton, PremiumOfferButton)
+	bot.add_dynamic_items(IdWithdrawButton, PremiumOfferButton, HelpSelect, HelpPageButton)
 	bot.add_view(OnboardingLayout())
 	bot.add_view(CrossServerAccessButton())
 

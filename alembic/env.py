@@ -3,7 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from databases.current import Base, db_string
+from databases.current import Base, build_fresh_schema, db_string
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -22,8 +22,9 @@ if not config.get_main_option("sqlalchemy.url", None) :
     config.set_main_option("sqlalchemy.url", db_string.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
-# This line sets up loggers basically.
-if config.config_file_name is not None:
+# This line sets up loggers basically. Not inside the running bot (/dev migrate_database): it replaces the root
+# handlers, and nothing more reached the bot's log file until a restart.
+if config.config_file_name is not None and config.attributes.get('configure_logging', True):
     fileConfig(config.config_file_name)
 
 # add your model's MetaData object here
@@ -74,6 +75,9 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+
+    with connectable.begin() as connection:
+        build_fresh_schema(connection)
 
     with connectable.connect() as connection:
         context.configure(

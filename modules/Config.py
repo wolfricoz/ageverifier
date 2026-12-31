@@ -1,6 +1,7 @@
 """Config options for the bot."""
 import asyncio
 import datetime
+import io
 import json
 import logging
 import os
@@ -62,7 +63,7 @@ class Config(commands.GroupCog, name="config",
 				If you're feeling stuck or need assistance with configuring the bot, this command will provide you with helpful information and guidance.
 
 		"""
-		await send_response(interaction, " ", view=HelpLayout())
+		await send_response(interaction, " ", view=HelpLayout(), ephemeral=True)
 
 	@app_commands.command(name='setup', description="Helps you get the bot set up on your server.")
 	@app_commands.checks.has_permissions(manage_guild=True)
@@ -78,13 +79,17 @@ class Config(commands.GroupCog, name="config",
         - You'll need the `Manage Server` permission to use this command.
         - The bot needs `Send Messages`, `Embed Links`, and `View Channel` permissions in the channel where you run this command.
         """
+		await self.start_setup(interaction, setup_type.value.lower())
+
+	async def start_setup(self, interaction: discord.Interaction, setup_type: str) :
+		"""Runs setup for /config setup and for the buttons on the welcome message."""
 		# Setup must never end in "Command failed": anything unexpected is reported to Sentry and the
 		# AUDIT channel here, and the user is told how to carry on instead.
 		try :
 			# Before anything else talks to Discord: the interaction has to be answered within 3 seconds,
 			# and a channel message sent first was enough to miss that (AGEVERIFIER-G6).
 			await defer_quietly(interaction)
-			await self.run_setup(interaction, setup_type.value.lower())
+			await self.run_setup(interaction, setup_type)
 		except Exception as error :
 			await self.setup_failed(interaction, error)
 		return None
@@ -591,15 +596,15 @@ class Config(commands.GroupCog, name="config",
 		optionsall = list(messagechoices) + list(channelchoices) + list(available_toggles) + list(
 			rolechoices)
 		await interaction.response.defer()
-		# utf-8: Windows' default codepage can't write emoji in configured messages (e.g. the default 👋 leave message).
-		with open('config.txt', 'w', encoding='utf-8') as file :
-			file.write(f"Config for {interaction.guild.name}: \n\n")
-			for item in optionsall :
-				info = ConfigData().get_key_or_none(interaction.guild.id if guild is None else int(guild), item)
-				file.write(f"{item}: {info}\n")
-		await interaction.followup.send(f"Config for {interaction.guild.name if guild is None else guild}",
-		                                file=discord.File(file.name))
-		os.remove(file.name)
+		# Built in memory: every server used to share one config.txt, so two at once could get each other's settings.
+		name = interaction.guild.name if guild is None else guild
+		lines = [f"Config for {name}: \n"]
+		for item in optionsall :
+			info = ConfigData().get_key_or_none(interaction.guild.id if guild is None else int(guild), item)
+			lines.append(f"{item}: {info}")
+		content = "\n".join(lines) + "\n"
+		await interaction.followup.send(f"Config for {name}",
+		                                file=discord.File(io.BytesIO(content.encode("utf-8")), filename="config.txt"))
 		return None
 
 	@commands.command()

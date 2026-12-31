@@ -15,7 +15,8 @@ from classes.support.queue import Queue
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ConfigTransactions import ConfigTransactions
-from resources.data.config_variables import MESSAGE_DESTINATION_KEYS, MESSAGE_PLACEHOLDERS, SETUP_MESSAGES, \
+from resources.data.config_variables import MAX_MESSAGE_LENGTH, MESSAGE_DESTINATION_KEYS, MESSAGE_LENGTH_LIMITS, \
+	MESSAGE_PLACEHOLDERS, SETUP_MESSAGES, \
 	VERIFICATION_KEY, VerificationMethods, available_toggles, channelchoices, config_title, is_required_key, \
 	messagechoices, rolechoices
 from views.buttons.confirmButtons import confirmAction
@@ -132,15 +133,22 @@ class ConfigSetup :
 		for messagekey, messagevalue in messagechoices.items() :
 			if messagekey not in MESSAGE_DESTINATION_KEYS :
 				continue
-			msg = await interaction.channel.send(f"Please set the message for {messagekey}\n"
+			limit = MESSAGE_LENGTH_LIMITS.get(messagekey, MAX_MESSAGE_LENGTH)
+			msg = await interaction.channel.send(f"Please set the message for {messagekey} (at most {limit} characters)\n"
 			                                     f"{messagevalue}\n"
 			                                     f"You can use {' '.join('{' + name + '}' for name in MESSAGE_PLACEHOLDERS)}\n"
 			                                     f"Type `cancel` to cancel, or `next` to go to the next message")
 			try :
 				# Only this user in this channel: otherwise their next message anywhere,
 				# even in another server, was taken as the answer and deleted.
-				result = await bot.wait_for('message', timeout=1800,
-				                            check=lambda m : m.author == interaction.user and m.channel == interaction.channel)
+				while True :
+					result = await bot.wait_for('message', timeout=1800,
+					                            check=lambda m : m.author == interaction.user and m.channel == interaction.channel)
+					if len(result.content) <= limit :
+						break
+					# Their text stays in the channel, so they can copy and shorten it.
+					await interaction.channel.send(f"That message has {len(result.content)} characters and the limit is "
+					                               f"{limit}. Please send a shorter one.")
 			except asyncio.TimeoutError :
 				await delete_quietly(msg)
 				await setup_response(interaction, "Setup timed out, run `/config setup` to try again.")

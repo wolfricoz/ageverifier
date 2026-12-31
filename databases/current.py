@@ -1,11 +1,12 @@
 import os
 import uuid
 from datetime import datetime
+from pathlib import Path
 from typing import List, Optional
 
 from dotenv import load_dotenv
 from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint, \
-	create_engine, text
+	create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 from sqlalchemy.sql import func
 from sqlalchemy.types import TypeDecorator
@@ -419,9 +420,28 @@ class InviteUsage(Base) :
 	keep: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
+def build_fresh_schema(connection) -> bool :
+	"""Makes all tables in a database that has none yet and marks it as fully migrated. True if it did.
+
+	The migrations only change tables that exist, so they can't build a new database: the first one failed on a
+	missing table, or on a column that create_all had already made."""
+	if inspect(connection).has_table(Servers.__tablename__) :
+		return False
+	from alembic.config import Config as AlembicConfig
+	from alembic.runtime.migration import MigrationContext
+	from alembic.script import ScriptDirectory
+	config = AlembicConfig()
+	config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic").replace("%", "%%"))
+	Base.metadata.create_all(connection)
+	MigrationContext.configure(connection).stamp(ScriptDirectory.from_config(config), "head")
+	return True
+
+
 class Database :
 	@staticmethod
 	def create() :
+		with engine.begin() as connection :
+			build_fresh_schema(connection)
 		Base.metadata.create_all(engine)
 		print("Database built")
 

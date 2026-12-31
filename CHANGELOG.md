@@ -40,6 +40,12 @@
 - **Internal:** a weekly developer stats report posts on Sundays (`/dev stats_report` posts it on demand), and the RMRbot approvals and advertisements tables moved into this repo's migrations.
 
 ### Fixed
+- **`update.sh` stops when the download goes wrong.** After a clash with local changes on the server it installed and restarted anyway, with git's conflict markers in the files. It now puts the running version and the local changes back and says which files clash. A failed download is no longer reported as "No updates found".
+- **Setup from the welcome message works like `/config setup`.** The buttons showed nothing when setup failed and skipped the summary. The message also no longer calls a whitelisted server not whitelisted, and its support link is up to date.
+- **`/config view` can't mix up servers.** All servers shared one temporary file, so two people using it at once could get each other's settings.
+- **The help menu keeps working after a restart.** `/config help` is now private and names every channel verification needs, the menu lists `/whitelist apply`, and an empty `DASHBOARD_URL` no longer breaks help.
+- **Long messages in manual setup.** Setup asks again when a message is over the limit, and the database column now holds the 10000 characters the bot allows.
+- **New installs and `/dev migrate_database`.** An empty database is built and marked as migrated, by the bot as well as by `update.sh`; before, both failed on it. Migrating from Discord no longer stops the log file.
 - **A refused ID confirmation no longer deletes the ID.** When *Confirm & Proceed* was refused (no administrator, a staff member, or a pending data removal), the ID and its review were deleted anyway and the member was told they were verified. `/lobby idverify` now also says when it worked, and its message with the date of birth is removed by `/gdpr removal`.
 - **Background tasks keep running after an error.** One database error stopped tasks such as the expired data check, config reload and server sync until the next restart (`classes/support/loops.py`). A record that can't be deleted no longer keeps the others past their date.
 - **Join statistics no longer expire.** Join history that is unlinked from its member after 90 days was deleted with its placeholder user once that was a year old.

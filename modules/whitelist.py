@@ -16,12 +16,18 @@ from views.select.configselectroles import *
 
 
 class whitelist(commands.GroupCog, name="whitelist") :
+	"""Apply to have your server whitelisted, which shows staff full dates of birth."""
 
 	def __init__(self, bot: commands.Bot) :
 		self.bot = bot
 
 	@app_commands.command(name="apply", description="Apply to be whitelisted.")
 	async def apply(self, interaction: discord.Interaction) :
+		"""
+		Applies for whitelisting. In a whitelisted server the bot shows staff the date of birth as well as the age.
+		Your server needs premium, at least 100 members, Community and 2FA for moderators turned on, and has to be at least 180 days old.
+		If it qualifies, a pop-up asks for your reason and the developer gets your application.
+		"""
 
 		requirements = {
 			'premium': AccessControl().is_premium(interaction.guild.id),

@@ -1,79 +1,57 @@
-import os
-
 import discord
 
-from classes.configsetup import ConfigSetup
-from classes.premium import show_setup_offer
 from classes.responses import send_response
-from databases.transactions.ServerTransactions import ServerTransactions
-from resources.data.config_variables import available_toggles, channelchoices, messagechoices, rolechoices
+from classes.whitelist import check_whitelist
+from views.v2.links import link_buttons
+
+WELCOME = """## Thank you for inviting AgeVerifier! Let's get you started.
+
+To get started with AgeVerifier there are a few ways to setup the bot:
+1. Automatic Setup, this will setup the bot with the default settings, and create the required channels and roles for you. (Recommended for most servers)
+2. Manual Setup (on discord), this will take you through the settings step by step, the same as `/config setup`.
+3. Dashboard Setup, this will allow you to configure the bot using the web dashboard. (recommended for easier manual setup)
+
+Below you'll see a button for each setup method, they will start the respective setup process for you.
+"""
+NOT_WHITELISTED = ("\n-# Note: This server is not yet whitelisted. To protect user privacy, the bot will display ages only "
+                   "and hide specific birth dates. Premium servers may apply for whitelisting to unlock full details.\n")
 
 
 class OnboardingLayout(discord.ui.LayoutView) :
 	"""This is the 2.0 embed layout for onboarding messages."""
 
-	def __init__(self):
-		super().__init__(timeout=None, )
-	custom_id = "onboarding_layout"
-	rolechoices = rolechoices
-	channelchoices = channelchoices
-	messagechoices = messagechoices
-	available_toggles = available_toggles
-
-	support_server = ServerTransactions().get(int(os.getenv("SUPPORTGUILD")))
-
-
-
-	container = discord.ui.Container(
-
-		discord.ui.TextDisplay(
-
-
-			content="""## Thank you for inviting AgeVerifier! Let's get you started.
-			
-To get started with AgeVerifier there are a few ways to setup the bot:
-1. Automatic Setup, this will setup the bot with the default settings, and create the required channels and roles for you. (Recommended for most servers)
-2. Manual Setup (on discord), this will allow you to configure the bot manually using the `/config`
-3. Dashboard Setup, this will allow you to configure the bot using the web dashboard. (recommended for easier manual setup)
-
-Below you'll see a button for each setup method, they will start the respective setup process for you.
-
--# Note: This server is not yet whitelisted. To protect user privacy, the bot will display ages only and hide specific birth dates. Premium servers may apply for whitelisting to unlock full details.
-
-"""
-		),
-		discord.ui.Separator(visible=True),
-
-		accent_colour=discord.Colour.purple()
-	)
-
-
+	container = discord.ui.Container(accent_colour=discord.Colour.purple())
 	actions = discord.ui.ActionRow()
+	links = discord.ui.ActionRow()
+
+	def __init__(self, guild_id: int = None) :
+		"""guild_id is the server being welcomed. main.py leaves it out: that one only routes the button clicks."""
+		super().__init__(timeout=None)
+		whitelisted = guild_id is not None and check_whitelist(guild_id)
+		self.container.add_item(discord.ui.TextDisplay(WELCOME if whitelisted else WELCOME + NOT_WHITELISTED))
+		self.container.add_item(discord.ui.Separator(visible=True))
+		for button in link_buttons() :
+			self.links.add_item(button)
 
 	@actions.button(label="Automatic Setup", style=discord.ButtonStyle.primary, custom_id="onboarding_automatic_setup")
 	async def onboarding_automatic_setup(self, interaction: discord.Interaction, button: discord.ui.Button) :
-		if not await self._can_run_setup(interaction) :
-			return
-		status = await ConfigSetup().auto(interaction, self.channelchoices, self.rolechoices, self.messagechoices)
-		if not status :
-			# Cancelled or timed out; auto() has already told the user.
-			return
-		await send_response(interaction, "Automatic setup completed! Checking permissions now.", ephemeral=True)
-		await ConfigSetup().check_channel_permissions(interaction.guild)
-		await show_setup_offer(interaction)
+		await self.start_setup(interaction, "auto")
 
 	@actions.button(label="Manual Setup", style=discord.ButtonStyle.primary, custom_id="onboarding_manual_setup")
 	async def onboarding_manual_setup(self, interaction: discord.Interaction, button: discord.ui.Button) :
+		await self.start_setup(interaction, "manual")
+
+	async def start_setup(self, interaction: discord.Interaction, setup_type: str) :
+		"""The same setup as the command, so its error handling, summary and permission check apply here too."""
 		if not await self._can_run_setup(interaction) :
 			return
-		status = await ConfigSetup().manual(interaction.client, interaction, self.channelchoices, self.rolechoices,
-		                                    self.messagechoices)
-		if not status :
-			# Cancelled or timed out; manual() has already told the user.
+		config = interaction.client.get_cog("config")
+		if config is None :
+			# Still starting up, or the cog failed to load.
+			await send_response(interaction, "Setup isn't available right now. Please try `/config setup` in a minute.",
+			                    ephemeral=True)
 			return
-		await send_response(interaction, "Manual setup completed! Checking permissions now.", ephemeral=True)
-		await ConfigSetup().check_channel_permissions(interaction.guild)
-		await show_setup_offer(interaction)
+		await config.start_setup(interaction, setup_type)
 
 	@staticmethod
 	async def _can_run_setup(interaction: discord.Interaction) -> bool :
@@ -88,13 +66,3 @@ Below you'll see a button for each setup method, they will start the respective 
 			await send_response(interaction, "You need the **Manage Server** permission to run setup.", ephemeral=True)
 			return False
 		return True
-	links = discord.ui.ActionRow()
-	# A link-style Button with url=None makes Discord reject the whole message with
-	# "Invalid Form Body ... url: A url is required" (AGEVERIFIER-CR). Only add each
-	# link button when its url is actually set.
-	_dashboard_url = os.getenv("DASHBOARD_URL")
-	if _dashboard_url:
-		links.add_item(discord.ui.Button(label="Dashboard Setup", style=discord.ButtonStyle.link, url=_dashboard_url))
-	links.add_item(discord.ui.Button(label="Documentation", style=discord.ButtonStyle.link, url="https://wolfricoz.github.io/ageverifier/"))
-	if support_server is not None and support_server.invite:
-		links.add_item(discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=support_server.invite))

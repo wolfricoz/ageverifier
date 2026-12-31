@@ -31,7 +31,7 @@ class DocGenerator() :
 
 		for file in glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules", "*.py")) :
 
-			if file.split("\\")[-1].lower() in ['logs.py', 'lobbyevents.py', 'queuetask.py', 'whitelist.py', 'devtools.py', 'inviteinfo.py', 'tasks.py'] :
+			if file.split("\\")[-1].lower() in ['logs.py', 'lobbyevents.py', 'queuetask.py', 'devtools.py', 'inviteinfo.py', 'tasks.py'] :
 				continue
 
 			self.load_file(file, nav=count)
@@ -111,7 +111,8 @@ nav_order: {nav}
 			return
 
 		func_obj = getattr(tclass, function)
-		if not (hasattr(func_obj, 'callback') or callable(func_obj)) :
+		# Only commands: a cog's helper methods (run_setup, setup_failed) are nothing a member can use.
+		if not isinstance(func_obj, (app_commands.Command, commands.Command)) :
 			return
 
 		# Skip background event listeners (e.g. on_member_remove). They are not

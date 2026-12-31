@@ -390,6 +390,8 @@ class DevTools(commands.GroupCog, name="dev", description="A set of commands for
 			# override here - the CLI and this command migrate the same place by construction.
 			config = AlembicConfig(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 			                                    "alembic.ini"))
+			# The bot has its own logging; alembic's would replace it.
+			config.attributes["configure_logging"] = False
 			alembic_command.upgrade(config, revision)
 
 		try :
