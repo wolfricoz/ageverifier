@@ -41,10 +41,10 @@ def member(*role_ids) :
 	return SimpleNamespace(roles=[SimpleNamespace(id=role_id) for role_id in role_ids])
 
 
-def row(first_seen_days_ago, last_used_days_ago=None, keep=False) :
+def row(first_seen_days_ago, last_used_days_ago=None, keep=False, uses=100) :
 	return SimpleNamespace(first_seen=NOW - timedelta(days=first_seen_days_ago),
 	                       last_used=NOW - timedelta(days=last_used_days_ago) if last_used_days_ago is not None else None,
-	                       keep=keep)
+	                       keep=keep, uses=uses)
 
 
 class TestInviteUsageTransactions(unittest.TestCase) :

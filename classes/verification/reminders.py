@@ -7,6 +7,7 @@ from discord.ext import commands
 
 from classes.access import AccessControl
 from classes.helpers import fetch_member
+from classes.lobby.Clean import waiting_in_lobby
 from classes.support.queue import Queue
 from classes.templating import dm_footer, fit, member_context, render, stored_message
 from databases.current import WebsiteData
@@ -29,15 +30,10 @@ def reminder_minutes(guild_id: int) -> int :
 
 def still_in_lobby(member: discord.Member) -> bool :
 	"""
-	Whether the member still holds a lobby role. A member who got verified some other way
-	(staff approval, Discord verification) loses these, while their website link stays unfinished.
-	Servers without lobby roles configured can't be checked, so the link state alone decides.
+	Whether the member still has to verify. A member who got verified some other way (staff approval,
+	Discord verification) doesn't, while their website link stays unfinished.
 	"""
-	lobby_roles = (ConfigData().get_key_or_none(member.guild.id, "server_join_role") or []) + (
-			ConfigData().get_key_or_none(member.guild.id, "verification_remove_role") or [])
-	if not lobby_roles :
-		return True
-	return any(role.id in lobby_roles for role in member.roles)
+	return waiting_in_lobby(member)
 
 
 async def send_reminder(member: discord.Member, url: str) :

@@ -73,6 +73,9 @@ def select_unused(invites: list[discord.Invite], usage: dict, days: int, now: da
 		if not invite.uses :
 			candidates.append(Candidate(invite, NEVER_USED, creator_left))
 			continue
+		if row is not None and invite.uses > row.uses :
+			# Used since the last refresh, which records the time.
+			continue
 		# last_used is never before first_seen, so this also says the bot watched the invite long enough.
 		if row is not None and as_utc(row.last_used or row.first_seen) <= cutoff :
 			candidates.append(Candidate(invite, NO_RECENT_USES, creator_left))

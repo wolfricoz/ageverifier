@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
@@ -54,6 +55,8 @@ class TestRaidPurge(unittest.TestCase) :
 	def purge(self, dry_run) :
 		member = MagicMock(spec=discord.Member, id=1)
 		member.name = "raider"
+		member.joined_at = datetime.now(tz=UTC)
+		member.guild_permissions.manage_messages = False
 		message = MagicMock(author=MagicMock(bot=True), mentions=[member], delete=AsyncMock())
 
 		async def history(**kwargs) :
@@ -70,6 +73,7 @@ class TestRaidPurge(unittest.TestCase) :
 				patch.object(lobby_module, "check_missing_channel_permissions", return_value=[]), \
 				patch.object(lobby_module, "check_missing_guild_permissions", return_value=[]), \
 				patch.object(lobby_module, "send_response", send), \
+				patch.object(lobby_module, "waiting_in_lobby", return_value=True), \
 				patch.object(lobby_module, "confirmAction", confirm) :
 			asyncio.run(lobby_module.Lobby.raid_purge.callback(MagicMock(), interaction, 1, dry_run))
 		return member, send, confirm

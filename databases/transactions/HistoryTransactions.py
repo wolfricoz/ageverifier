@@ -186,10 +186,11 @@ class JoinHistoryTransactions(DatabaseTransactions) :
 			if not isinstance(uid, int) :
 				return []
 			result =  session.execute(text(
-				"""select b.name from join_history a
-LEFT OUTER JOIN servers b on a.gid = b.guild
+				"""select distinct b.name from join_history a
+INNER JOIN servers b on a.gid = b.guild
     where a.uid = :uid
-    and a.status = 'SUCCESS'
+    and a.status in ('SUCCESS', 'VERIFIED')
+    and b.name <> ''
 limit 5;
 		"""
 			), {"uid": uid}).mappings().all()
@@ -245,13 +246,14 @@ limit 5;
 		with self.createsession() as session :
 			# Using pure SQL bind parameters and explicitly qualifying columns
 			query = text(f"""
-	            SELECT
+	            SELECT DISTINCT
 	                a.uid,
 	                b.date_of_birth
 	            FROM
 	                join_history a
 	            INNER JOIN users b ON a.uid = b.uid
 	            WHERE b.date_of_birth IS NOT NULL
+	              AND b.deleted_at IS NULL
 	              {guild_clause}
 	        """)
 

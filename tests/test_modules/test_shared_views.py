@@ -185,7 +185,7 @@ class TestOtherSharedViews(SharedViewCase) :
 
 	async def test_declining_an_id_keeps_its_member(self) :
 		self.patch(idreviewbuttons, "send_response", new=AsyncMock())
-		dm = self.patch(idreviewbuttons, "send_message", new=AsyncMock())
+		dm = self.patch(idreviewbuttons, "send_dm", new=AsyncMock())
 		verification = self.patch(idreviewbuttons, "VerificationTransactions").return_value
 		verification.get_id_info.return_value = SimpleNamespace(idmessage=None)
 		modal = Gate("unreadable")
@@ -251,7 +251,7 @@ class TestOtherSharedViews(SharedViewCase) :
 		posted = self.patch(idverifybutton, "send_message", new=AsyncMock())
 		self.patch(idverifybutton, "AccessControl")
 		self.patch(idverifybutton, "VerificationTransactions")
-		request = Gate()
+		request = Gate(True)
 		self.patch(idverifybutton.IdCheckClass, "send_id_check", new=request.hold)
 		view = IdVerifyButton()
 		await self.interleave(view.idverify.callback(self.press_one), request, view.idverify.callback(self.press_two))

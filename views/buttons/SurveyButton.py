@@ -35,8 +35,6 @@ class SurveyButton(discord.ui.View) :
 		"""The server the survey is for, read from the embed"""
 		if len(interaction.message.embeds) < 1 :
 			return None
-		guild = interaction.client.get_guild(interaction.message.embeds[0].footer.text)
-		if not guild :
-			guild = await interaction.client.fetch_guild(interaction.message.embeds[0].footer.text)
-
-		return guild
+		guild_id = interaction.message.embeds[0].footer.text
+		# None when the bot has left the server: there is no channel to post the answers in then.
+		return interaction.client.get_guild(int(guild_id)) if guild_id and guild_id.isdigit() else None

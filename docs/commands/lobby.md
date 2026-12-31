@@ -80,7 +80,7 @@ This is a prefix command used by moderators to approve a user after a manual rev
 **Usage:** `/lobby raid_purge <days> <dry_run>`
 
 > Kicks all users who joined during a suspected raid.
-This command looks at the join messages in the lobby channel within a specified number of days and kicks all mentioned users.
+This command looks at the join messages in the lobby channel within a specified number of days and kicks the members they mention who joined in that time and are still waiting to verify.
 You will be shown how many members would be kicked, and asked for confirmation before the purge begins. Use `dry_run` to only see the list.
 
 **Permissions:**

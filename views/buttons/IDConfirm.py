@@ -4,6 +4,7 @@ import discord
 
 from classes.idcheck import IdCheck
 from classes.idverify import verify
+from classes.messagedestination import send_dm
 from classes.responses import send_response
 from classes.support.queue import Queue
 from databases.exceptions.KeyNotFound import KeyNotFound
@@ -27,7 +28,9 @@ class IDConfirm(discord.ui.View) :
 			await send_response(interaction, f"No ID verification request found for <@{self.member.id}>", ephemeral=True)
 			return None
 		try :
-			await verify(self.member, interaction, self.dateofbirth, True, reverify=self.reverify)
+			if not await verify(self.member, interaction, self.dateofbirth, True, reverify=self.reverify) :
+				# Refused, and staff were told why: the ID and the review stay, and the member hears nothing.
+				return None
 		except KeyNotFound as e :
 			logging.info(f"ID confirm for {self.member.id} in {interaction.guild.id} stopped: {e.message}")
 			await send_response(interaction, e.message, ephemeral=True)
@@ -42,7 +45,8 @@ class IDConfirm(discord.ui.View) :
 
 		Queue().add(self.ogmessage.delete())
 		await send_response(interaction, "User's ID verification entry has been updated.", ephemeral=True)
-		await self.member.send(
+		await send_dm(
+			self.member,
 			f"Your ID verification entry has been updated with the date of birth: {self.dateofbirth} and your ID has been removed from our system. Thank you for using AgeVerifier!")
 		return None
 

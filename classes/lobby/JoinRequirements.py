@@ -5,10 +5,13 @@ from datetime import UTC, datetime, timedelta
 import discord
 from discord.ext.commands import Bot
 from discord_py_utilities.messages import send_message
+from discord_py_utilities.permissions import check_missing_guild_permissions
 
 from classes.access import AccessControl
 from classes.banwatch import BanWatch
 from classes.lobby.Quarantine import apply_quarantine, quarantine_hours
+from classes.messagedestination import send_dm
+from classes.permissions_notice import PermissionNotice
 from classes.support.queue import Queue
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ServerTransactions import ServerTransactions
@@ -57,13 +60,11 @@ class JoinRequirements :
 			logging.info(f"JoinRequirements: taking actions")
 			# Setting up kick variables; these are only used when actually needing to kick.
 			server = ServerTransactions().get(self.member.guild.id)
-			invite = "No invite set"
 			lobby_channel = await ConfigData().get_channel(self.member.guild, "approval_channel")
 			if not lobby_channel :
-				logging.info(f"JoinRequirements: Lobby channel not set.")
-				return None
-			if server :
-				invite = server.invite
+				# Only the report needs the channel; the member is still handled.
+				logging.info(f"JoinRequirements: approval channel not set, the action is not reported.")
+			invite = (server.invite if server else None) or "No invite set"
 			removal_message = (
 				f"**Removed from {self.member.guild.name}**\n\n"
 				f"**Reason:** {self.reason}\n\n"
@@ -72,15 +73,36 @@ class JoinRequirements :
 			action = ConfigData().get_key(self.member.guild.id, FAIL_ACTION, "LOG").upper()
 
 			if action == "KICK" :
-				Queue().add(send_message(self.member, removal_message))
-				Queue().add(self.member.kick(reason=self.reason))
+				if not await self.kick(removal_message) :
+					action = "LOG"
 
 			if action == "QUARANTINE" and not await apply_quarantine(self.member) :
 				# No role set, or Discord refused it: the member stays in without it, so staff see it as a log.
 				action = "LOG"
 
-			Queue().add(send_message(lobby_channel, " ", embed=self.create_embed(action)))
+			if lobby_channel :
+				Queue().add(send_message(lobby_channel, " ", embed=self.create_embed(action)))
 		return None
+
+	async def kick(self, removal_message: str) -> bool :
+		"""DMs and kicks the member. False when they are still in the server, so staff don't read that they were kicked."""
+		purpose = "kick members who fail a join requirement"
+		if missing := check_missing_guild_permissions(self.member.guild, ["kick_members"]) :
+			await PermissionNotice.notify(self.member.guild, missing=missing, purpose=purpose)
+			return False
+		await send_dm(self.member, removal_message)
+		try :
+			await self.member.kick(reason=self.reason)
+		except discord.NotFound :
+			logging.info(f"JoinRequirements: {self.member.id} already left {self.member.guild.id}")
+		except discord.Forbidden :
+			# Kick Members is on, so the member's role is above AgeVerifier's; the notice covers that too.
+			await PermissionNotice.notify(self.member.guild, missing=["kick_members"], purpose=purpose)
+			return False
+		except discord.HTTPException as e :
+			logging.warning(f"JoinRequirements: could not kick {self.member.id} from {self.member.guild.id}: {e}")
+			return False
+		return True
 
 	async def execute_action(self, check) -> None :
 		if self.status :

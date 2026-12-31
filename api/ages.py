@@ -13,6 +13,8 @@ from starlette.responses import JSONResponse
 from api.auth.auth import Auth
 from classes.alts import find_alts, format_alts
 from classes.encryption import Encryption
+from classes.messagedestination import send_dm
+from classes.permissions_notice import PermissionNotice
 from classes.support.queue import Queue
 from classes.verification.process import VerificationProcess
 from classes.verification.risk import calculate_risk
@@ -139,12 +141,8 @@ async def verify_age(request: Request, guild_id: int, user_id: int, verification
 		msg = await vp.verify()
 
 		if vp.error is not None :
-			try :
-				await send_message(user, f"Verification failed: {vp.error}")
-			except (discord.Forbidden, discord.NotFound):
-				logging.warning(f"Unable to send message to {user.name}")
-
-			return {"success" : False, "message" : vp.discrepancy}
+			await send_dm(user, f"Verification failed: {vp.error}")
+			return {"success" : False, "message" : vp.error}
 		try:
 			if verification.guid :
 				WebsiteDataTransactions().set_verified(verification.guid, user_id)
@@ -241,7 +239,11 @@ async def verify_age(request: Request, guild_id: int, user_id: int, id_file: Ann
 		return {"success" : False, "message" : 'Failed to load variables, please try again. Please ensure you are in the guild!'}
 	try:
 		mod_channel: discord.TextChannel = await ConfigData().get_channel(guild, "approval_channel")
-	except Exception :
+	except Exception as e :
+		logging.error(f"Could not get the approval channel of {guild_id}: {e}", exc_info=True)
+		mod_channel = None
+	if mod_channel is None :
+		# Before the ID is sent anywhere: without this channel nobody could review it.
 		return {
 			"success" : False,
 			"message" : "Moderation channel not set, please inform the staff!"
@@ -276,7 +278,9 @@ async def verify_age(request: Request, guild_id: int, user_id: int, id_file: Ann
 		VerificationTransactions().update_verification(member.id, idmessage=message.id)
 	except Exception as e :
 		logging.error(f"Failed to update ID record for {member.id} in {guild.name}: {e}", exc_info=True)
-		await send_message(mod_channel, f"[ID record fail] Failed to update ID record, continuing verification.")
+		# Without the record staff can't open the ID and nothing would delete it after 7 days.
+		await delete_submission(message, member.id)
+		return {"success" : False, "message" : "Failed to save the submission, please try again."}
 	embed = discord.Embed(
 		title="ID Verification Submission",
 		description=f"Submission from {member.mention}.",
@@ -294,8 +298,14 @@ async def verify_age(request: Request, guild_id: int, user_id: int, id_file: Ann
 	if alt_names := format_alts(alts) :
 		embed.add_field(name="Potential Alts", value=alt_names, inline=False)
 	embed.set_footer(text=member.id)
-	staff_message = await mod_channel.send(f"{member.mention} has submitted an ID for verification.", embed=embed,
-	                                       view=IdReviewButton(reverify=False)) # This route can never be reverify.
+	try :
+		staff_message = await mod_channel.send(f"{member.mention} has submitted an ID for verification.", embed=embed,
+		                                       view=IdReviewButton(reverify=False)) # This route can never be reverify.
+	except discord.HTTPException as e :
+		logging.warning(f"Could not post the ID submission of {member.id} in {guild.id}: {e}")
+		await PermissionNotice.notify(guild, channel=mod_channel, purpose="post ID submissions for review")
+		await delete_submission(message, member.id)
+		return {"success" : False, "message" : "Your submission could not be sent to the staff, so your ID was deleted. Please inform the staff!"}
 	await attach_withdraw_button(message, staff_message)
 	try :
 		if verification.guid :
@@ -311,6 +321,17 @@ async def verify_age(request: Request, guild_id: int, user_id: int, id_file: Ann
 
 
 # supporting functions (Maybe for the library?)
+async def delete_submission(message: discord.Message, user_id: int) :
+	"""Takes back an ID that staff will never get to review."""
+	try :
+		await message.delete()
+	except discord.HTTPException as e :
+		# Leave the record, so the hourly expiry deletes the image later.
+		logging.warning(f"Could not delete the unreviewed ID message of {user_id}: {e}")
+		return
+	VerificationTransactions().remove_idmessage(user_id)
+
+
 async def fetch_guild(bot, guild_id: int) :
 		guild = bot.get_guild(guild_id)
 		if not guild :

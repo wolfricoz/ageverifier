@@ -31,7 +31,8 @@ class IdVerifyButton(discord.ui.View) :
 		if not idcheck :
 			return await send_response(interaction, f"No ID verification request found for <@{user.id}>", ephemeral=True)
 
-		await IdCheckClass.send_id_check(interaction, user, idcheck)
+		if not await IdCheckClass.send_id_check(interaction, user, idcheck) :
+			return None
 		await send_message(interaction.channel, f"{interaction.user.mention} sent a request to review the ID for <@{user.id}>.")
 
 

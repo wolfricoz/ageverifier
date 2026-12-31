@@ -25,7 +25,13 @@ class AgeCalculations(ABC) :
 	def check_date_of_birth(userdata, dob) :
 		if userdata is None or userdata.date_of_birth is None :
 			return True
-		return Encryption().decrypt(userdata.date_of_birth) == dob
+		recorded = Encryption().decrypt(userdata.date_of_birth)
+		try :
+			# Older records aren't all mm/dd/yyyy; '3-11-2002' put members on the ID list for giving the same date again.
+			recorded = AgeCalculations.dob_regex(AgeCalculations.add_slashes_to_dob(recorded))
+		except ValueError :
+			pass
+		return recorded == dob
 
 	@staticmethod
 	@abstractmethod

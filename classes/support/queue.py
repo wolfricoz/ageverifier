@@ -7,10 +7,13 @@ import time
 import discord
 from discord_py_utilities.exceptions import NoPermissionException
 
+from classes.sentry_privacy import FILTERED, scrub_text
 from classes.singleton import Singleton
 from databases.exceptions.KeyNotFound import KeyNotFound
 
 TASK_TIMEOUT = 600
+# Arguments never written to the log: encrypted in the database, or free text about a member.
+REDACTED_ARGS = {"dob", "date_of_birth", "dateofbirth", "age", "reason", "note"}
 # Most fastlane tasks running at once; more wait for a free slot (still ahead of the queue).
 FASTLANE_LIMIT = 3
 
@@ -54,6 +57,7 @@ def describe_task(task, include_args: bool = False) -> str:
                         rendered = f"<unrepresentable {type(value).__name__}>"
                     if len(rendered) > 200:
                         rendered = rendered[:200] + "…"
+                    rendered = FILTERED if key.lower() in REDACTED_ARGS else scrub_text(rendered)
                     rendered_args.append(f"{key}={rendered}")
                 if rendered_args:
                     parts.append("args(" + ", ".join(rendered_args) + ")")

@@ -105,7 +105,7 @@ class Database(commands.GroupCog, name="database", description="Commands for int
 			"Reason"          : user_status.reason if user_status else None,
 			"idcheck"         : user_status.idcheck if user_status else None,
 			"idverified"      : user_status.idverified if user_status else None,
-			"verifieddob"     : user_status.verifieddob if user_status else None,
+			"verifieddob"     : Encryption().decrypt(user_status.verifieddob) if user_status and user_status.verifieddob else None,
 			"last updated in" : userdata.server,
 			"deleted_at"      : userdata.deleted_at if userdata.deleted_at else None
 		}

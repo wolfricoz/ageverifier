@@ -118,7 +118,7 @@ class VerifyButton(discord.ui.View) :
 				await send_response(interaction, "AgeVerifier can't find this server's Approval channel (`approval_channel`). Please let the server staff know.",
 				                    ephemeral=True)
 				logging.info(f"{interaction.guild.name} has an approval_channel that can't be found.")
-				return False
+				return True
 			# User is ID verified, so the user does not need to input their dob and age again.
 			userinfo = VerificationTransactions().get_id_info(interaction.user.id)
 			if userinfo is None :

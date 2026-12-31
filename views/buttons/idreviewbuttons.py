@@ -1,8 +1,7 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_message
-
+from classes.messagedestination import send_dm
 from classes.responses import send_response
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from views.modals.inputmodal import send_modal
@@ -38,7 +37,12 @@ class IdReviewButton(discord.ui.View) :
 			await member.create_dm()
 
 
-		message = await member.dm_channel.fetch_message(idcheck.idmessage)
+		try :
+			message = await member.dm_channel.fetch_message(idcheck.idmessage)
+		except discord.HTTPException as e :
+			logging.info(f"[ID Review] Could not fetch the ID message of {member.id}: {e}")
+			return await send_response(interaction, f"The ID of <@{member.id}> can't be opened; it has probably been deleted. "
+			                                        f"Ask them to submit it again.", ephemeral=True)
 		logging.info(f"[ID Review] {interaction.user}({interaction.user.id}) viewed the ID of "
 		             f"{member.id} in {interaction.guild.name}({interaction.guild.id})")
 		await send_response(interaction, f"Here is the ID verification request for <@{member.id}>\n"
@@ -87,10 +91,15 @@ class IdReviewButton(discord.ui.View) :
 
 			except (discord.NotFound, discord.Forbidden) as e :
 				logging.info(f"Could not delete previous ID message for {member.id}: {e}")
-		await send_message(member,
-		                   "Your ID verification has been declined by the server staff with the following reason:\n"
-		                   f"{reason}")
-		await interaction.message.delete()
+		delivered = await send_dm(member,
+		                          "Your ID verification has been declined by the server staff with the following reason:\n"
+		                          f"{reason}")
+		if not delivered :
+			await send_response(interaction, f"<@{member.id}> couldn't be told by DM; their DMs are probably closed.", ephemeral=True)
+		try :
+			await interaction.message.delete()
+		except discord.HTTPException as e :
+			logging.info(f"Could not delete the ID review of {member.id}: {e}")
 		return None
 
 	async def load_data(self, interaction: discord.Interaction) -> discord.Member | None :

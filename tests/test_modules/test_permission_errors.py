@@ -32,9 +32,9 @@ class TestAutoKick(unittest.TestCase) :
 		notify, send = AsyncMock(), AsyncMock()
 		with patch.object(idcheck, "ConfigData", return_value=config), \
 				patch.object(idcheck, "check_missing_guild_permissions", return_value=list(missing)), \
-				patch.object(idcheck, "send_message", send), \
+				patch.object(idcheck, "send_dm", send), \
 				patch.object(idcheck.PermissionNotice, "notify", notify) :
-			asyncio.run(idcheck.IdCheck.auto_kick(member, "mismatch", guild, channel, "reason"))
+			asyncio.run(idcheck.IdCheck.auto_kick(member, "mismatch", guild, channel))
 		return member, channel, notify, send
 
 	def test_kicks_and_tells_staff(self) :

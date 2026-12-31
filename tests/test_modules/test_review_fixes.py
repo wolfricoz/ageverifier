@@ -25,6 +25,7 @@ from classes import whitelist as whitelist_file
 from classes.lobby import JoinRequirements as join_module
 from databases.Generators.uidgenerator import uidgenerator
 from databases.current import clear_bot_database, create_bot_database
+from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
 from databases.transactions.UserTransactions import UserTransactions
 from classes.encryption import Encryption
@@ -115,7 +116,7 @@ class TestDeclineId(PatchCase) :
 		self.patch(idreviewbuttons, "send_response", new=AsyncMock())
 		self.patch(idreviewbuttons, "VerificationTransactions")
 		remove = self.patch(idcheck_module.IdCheck, "remove_idmessage", new=AsyncMock())
-		dm = self.patch(idreviewbuttons, "send_message", new=AsyncMock())
+		dm = self.patch(idreviewbuttons, "send_dm", new=AsyncMock())
 		view = idreviewbuttons.IdReviewButton()
 		self.patch(view, "load_data", new=AsyncMock(return_value=member))
 		message = MagicMock(delete=AsyncMock())
@@ -490,7 +491,9 @@ class TestLogInThread(PatchCase) :
 		guild.get_channel_or_thread.return_value = self.thread(True)
 		await lobbyprocess.LobbyProcess.log(MagicMock(), guild, 25, "01/01/2000", "staff", True)
 		send.assert_awaited_once()
-		history.return_value.update.assert_called_once()
+		stored, linked = history.return_value.update.call_args_list
+		self.assertEqual(stored.args[2], JoinHistoryStatus.SUCCESS)
+		self.assertIs(linked.kwargs["message_id"], send.return_value.id)
 
 
 class TestMissingOwner(PatchCase) :

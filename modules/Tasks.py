@@ -25,6 +25,7 @@ from classes.lobby.Clean import clean_lobby
 from classes.lobby.Quarantine import release_expired
 from classes.permissions_notice import PermissionNotice
 from classes.support import quickleaves, weeklyreport
+from classes.support.loops import keep_running
 from classes.support.RetentionPolicy import delete_old_lobby_logs, enforce_data_retention_policy
 from classes.support.queue import Queue
 from classes.verification.idmessages import expire_id_messages
@@ -88,6 +89,7 @@ class Tasks(commands.Cog) :
 		self.cleanup_invites.cancel()
 
 	@tasks.loop(minutes=10)
+	@keep_running
 	async def config_reload(self) :
 		"""Reloads the config for the latest data."""
 		# Storing old config for debugging
@@ -132,11 +134,16 @@ class Tasks(commands.Cog) :
 		await self.clean_deleted_users()
 
 	@staticmethod
-	async def purge_record(userid, reason: str) :
+	async def purge_record(userid, reason: str) -> bool :
 		"""
-		Permanently deletes one user without blocking the event loop.
+		Permanently deletes one user without blocking the event loop. False when that failed; one record that can't
+		be deleted must not keep the others past their date.
 		"""
-		await asyncio.to_thread(UserTransactions().permanent_delete, userid, reason)
+		try :
+			return await asyncio.to_thread(UserTransactions().permanent_delete, userid, reason)
+		except Exception as e :
+			logging.error(f"Could not delete the expired record of {userid}: {e}", exc_info=True)
+			return False
 
 	async def dob_expiration_check(self) :
 		"""
@@ -149,7 +156,8 @@ class Tasks(commands.Cog) :
 			if count % 10 == 0 :
 				logging.info(f"Processed {count} expired entries so far.")
 				await asyncio.sleep(0)
-			await self.purge_record(entry[0], "Expiration Check (Entry Expired)")
+			if not await self.purge_record(entry[0], "Expiration Check (Entry Expired)") :
+				continue
 			# logging.info("DEV: EXPIRATION CHECK DISABLED")
 			logging.info(f"Database record: {entry[0]} expired with date: {entry[1]}")
 			count += 1
@@ -168,12 +176,15 @@ class Tasks(commands.Cog) :
 			# The delete and the increment used to sit inside the modulo guard above, so
 			# count stuck at 1 after the first record and the guard never matched again -
 			# every remaining entry was skipped and the GDPR purge silently did nothing.
-			await self.purge_record(entry, "GDPR Removal (30 days passed)")
+			if not await self.purge_record(entry, "GDPR Removal (30 days passed)") :
+				# Still in the database, so the next run tries again, website account included.
+				continue
 			await erase_website_account(entry)
 			count += 1
 		logging.info(f"Finished checking all GDPR expired entries, total removed: {count}")
 
 	@tasks.loop(hours=12)
+	@keep_running
 	async def check_users_expiration(self) :
 		"""updates entry time, if entry is expired this also removes it."""
 		logging.info("Checking for expired entries.")
@@ -184,6 +195,7 @@ class Tasks(commands.Cog) :
 		logging.info("Finished checking all entries")
 
 	@tasks.loop(hours=24)
+	@keep_running
 	async def clean_guilds(self) :
 		"""This function cleans up the guilds from left-over messages, and inactive users"""
 		await asyncio.sleep(15)
@@ -201,18 +213,22 @@ class Tasks(commands.Cog) :
 			Queue().add(clean_lobby(self.bot, guild, kick=kick))
 
 	@tasks.loop(minutes=10)
+	@keep_running
 	async def refresh_invites(self) :
-		self.bot.invites = {}
+		# Replaced per server: emptying them all first left members who joined during the refresh without an invite.
+		fetched = {}
 		for guild in self.bot.guilds :
 			try :
-				self.bot.invites[guild.id] = await guild.invites()
+				fetched[guild.id] = await guild.invites()
+				self.bot.invites[guild.id] = fetched[guild.id]
 			except Exception as e :
 				logging.warning(f"Could not refresh invites for {guild.name}: {e}")
 				continue
 		# The use counts let the invite cleanup tell when an invite was last used.
-		await record_invite_usage(self.bot.invites)
+		await record_invite_usage(fetched)
 
 	@tasks.loop(hours=1)
+	@keep_running
 	async def check_active_servers(self) :
 		"""Keeps the servers table in sync with the guilds the bot is in.
 
@@ -275,6 +291,13 @@ class Tasks(commands.Cog) :
 			except discord.errors.NotFound :
 				await asyncio.to_thread(ServerTransactions().delete, gid)
 				continue
+			except discord.Forbidden :
+				# Discord still has the server, but the bot is no longer in it.
+				await asyncio.to_thread(ServerTransactions().update, gid, active=False, reload=False)
+				continue
+			except discord.HTTPException as e :
+				logging.info(f"Could not check server {gid}, trying again next hour: {e}")
+				continue
 			await asyncio.to_thread(ServerTransactions().update, gid,
 			                        active=False,
 			                        name=guild.name,
@@ -292,6 +315,7 @@ class Tasks(commands.Cog) :
 		AccessControl().reload()
 
 	@tasks.loop(hours=24)
+	@keep_running
 	async def sync_configs(self) :
 		logging.info("Syncing config defaults across all guilds.")
 		inserted = await asyncio.to_thread(ServerTransactions().backfill_config)
@@ -300,6 +324,7 @@ class Tasks(commands.Cog) :
 		logging.info(f"Config sync complete. Inserted {inserted} missing config rows.")
 
 	@tasks.loop(hours=24 * 3)
+	@keep_running
 	async def update_age_roles(self) :
 		logging.info("Updating age roles.")
 		if self.update_age_roles.current_loop == 0 :
@@ -348,9 +373,13 @@ class Tasks(commands.Cog) :
 	# 	DatabaseTransactions().ping_db()
 
 	@tasks.loop(hours=24)
+	@keep_running
 	async def anonymize_data(self) :
 		logging.info("Starting data anonymization.")
-		enforce_data_retention_policy()
+		try :
+			enforce_data_retention_policy()
+		except Exception as e :
+			logging.error(f"Data retention failed: {e}", exc_info=True)
 		try :
 			await delete_old_lobby_logs(self.bot)
 		except Exception as e :
@@ -360,6 +389,7 @@ class Tasks(commands.Cog) :
 		logging.info("Data anonymized.")
 
 	@tasks.loop(hours=12)
+	@keep_running
 	async def update_invites(self) :
 		if self.update_invites.current_loop == 0 :
 			logging.info("Skipping invite update on startup.")
@@ -440,6 +470,7 @@ class Tasks(commands.Cog) :
 			logging.error(f"Posting stats to top.gg failed: {e}", exc_info=True)
 
 	@tasks.loop(time=time(hour=INVITE_CLEANUP_HOUR, tzinfo=timezone.utc))
+	@keep_running
 	async def cleanup_invites(self) :
 		"""Deletes unused invites in the premium servers that turned on the scheduled cleanup (/invites auto)."""
 		for guild_id in AccessControl().premium_guilds :

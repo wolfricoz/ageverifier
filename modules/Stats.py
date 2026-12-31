@@ -42,6 +42,13 @@ def website_funnel_embed(funnel: dict, days: int) -> discord.Embed :
 	return embed
 
 
+async def send_chart(interaction: discord.Interaction, text: str, chart: AgeCharts | JoinHistoryCharts) -> None :
+	try :
+		await interaction.followup.send(text, file=discord.File(chart.filename, filename="chart.png"))
+	finally :
+		chart.clean_up_chart()
+
+
 # Every stats command reads interaction.guild; outside a server (DMs, user installs) it is None (AGEVERIFIER-JY).
 @app_commands.guild_only()
 class Stats(commands.GroupCog, name="stats", description="Commands for visualizing server statistics.") :
@@ -68,8 +75,7 @@ class Stats(commands.GroupCog, name="stats", description="Commands for visualizi
 			chart.getBarChart()
 		else :
 			chart.getPieChart()
-		await interaction.followup.send('Bar Graph of Joins and Leaves', file=discord.File(chart.filename, filename=chart.filename))
-		chart.clean_up_chart()
+		await send_chart(interaction, 'Bar Graph of Joins and Leaves', chart)
 		await show_hint("stats_graph", interaction)
 
 
@@ -88,8 +94,7 @@ class Stats(commands.GroupCog, name="stats", description="Commands for visualizi
 			chart.getBarChart()
 		else:
 			chart.getPieChart()
-		await interaction.followup.send('Bar Graph of Joins and Leaves (global)', file=discord.File(chart.filename, filename=chart.filename))
-		chart.clean_up_chart()
+		await send_chart(interaction, 'Bar Graph of Joins and Leaves (global)', chart)
 
 	@app_commands.command(name="average_ages", description="Get a graph of the average ages in the server")
 	async def average_ages_graph(self, interaction: discord.Interaction) :
@@ -103,8 +108,7 @@ class Stats(commands.GroupCog, name="stats", description="Commands for visualizi
 		if chart.getAgeDistributionChart() is None :
 			await interaction.followup.send("No members of this server have a verified age yet, so there is nothing to chart.")
 			return
-		await interaction.followup.send('Pie chart of age distributions', file=discord.File(chart.filename, filename=chart.filename))
-		chart.clean_up_chart()
+		await send_chart(interaction, 'Pie chart of age distributions', chart)
 
 	@app_commands.command(name="verification", description="See where members drop out of website verification")
 	@app_commands.checks.has_permissions(manage_guild=True)

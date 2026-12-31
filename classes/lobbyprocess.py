@@ -6,7 +6,6 @@ import discord
 from discord.utils import get
 from discord_py_utilities.exceptions import NoPermissionException
 from discord_py_utilities.messages import send_message
-from discord_py_utilities.permissions import find_first_accessible_text_channel
 
 from classes.AgeCalculations import AgeCalculations
 from classes.ageroles import change_age_roles
@@ -18,7 +17,6 @@ from classes.templating import dm_footer, fit, member_context, render, stored_me
 from classes.whitelist import check_whitelist
 from databases.enums.joinhistorystatus import JoinHistoryStatus
 from databases.enums.loggedmessagetype import LoggedMessageType
-from databases.exceptions.KeyNotFound import KeyNotFound
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ConfigTransactions import ConfigTransactions
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
@@ -94,7 +92,9 @@ class LobbyProcess :
 			verrole = get(guild.roles, id=int(role))
 			if verrole is None :
 				ConfigTransactions().config_key_remove(guildid=guild.id, key=key.upper(), value=role)
-				await guild.owner.send(f"Role {role} couldn't be found and has been removed from the config in {guild.name}")
+				# The owner may not be cached or may have closed DMs; the other roles still have to go.
+				if guild.owner is not None :
+					await send_dm(guild.owner, f"Role {role} couldn't be found and has been removed from the config in {guild.name}")
 				continue
 			results.append(verrole)
 		return results
@@ -112,10 +112,12 @@ class LobbyProcess :
 
 	@staticmethod
 	async def log(user, guild, age, dob, staff, exists, id_verify = "", reverify=False) :
+		# Before anything about the channel: a server without a usable age_log still has verified members, and one left
+		# on NEW counts as FAILED when they leave.
+		JoinHistoryTransactions().update(user.id, guild.id,
+		                                 JoinHistoryStatus.VERIFIED if id_verify else JoinHistoryStatus.SUCCESS,
+		                                 verification_date=datetime.datetime.now())
 		# Empty variables, these may be filled based on the type of verification
-
-
-
 		dob_field = ""
 		reverify_field = ""
 
@@ -166,11 +168,7 @@ class LobbyProcess :
 		# Tracked so a GDPR removal can delete this entry directly; it carries the age and, on
 		# whitelisted guilds, the date of birth.
 		LoggedMessageTransactions().track(message, user.id, LoggedMessageType.LOBBY_LOG)
-		if id_verify :
-			JoinHistoryTransactions().update(user.id, guild.id, JoinHistoryStatus.VERIFIED,
-			                                 verification_date=datetime.datetime.now(), message_id=message.id)
-			return
-		JoinHistoryTransactions().update(user.id, guild.id, JoinHistoryStatus.SUCCESS, verification_date=datetime.datetime.now(), message_id=message.id)
+		JoinHistoryTransactions().update(user.id, guild.id, message_id=message.id)
 
 
 	@staticmethod
@@ -262,26 +260,27 @@ class LobbyProcess :
 
 	@staticmethod
 	async def age_log(userid, dob, interaction, operation="added", log=True, reason="") :
-		try:
-			age_log = interaction.guild.get_channel_or_thread(ConfigData().get_key_int(interaction.guild.id, "age_log"))
-		except KeyNotFound:
-			age_log = find_first_accessible_text_channel(interaction.guild)
-			await send_message(age_log, f"Could not find age log channel, using {age_log.mention} instead. Please set one up with `/config channels`")
-			return
+		channel_id = ConfigData().get_channel_id(interaction.guild.id, "age_log")
+		age_log = interaction.guild.get_channel_or_thread(channel_id) if channel_id else None
 		dob_field = ""
 		if check_whitelist(interaction.guild.id) :
 			dob_field = f"DOB: {dob}\n"
 		# Links a user to a server and its staff, so staff-only AUDIT, never the public #status.
 		Queue().add(notify_audit(interaction.client,
 		                         f"{userid}'s dob {operation} in {interaction.guild.name} by {interaction.user.name}. {f'Reason: {reason}' if reason else ''}"), 0)
-		message = await send_message(age_log, f"USER {operation.upper()}\n"
-		                                    f"{dob_field}"
-		                                    f"UID: {userid}\n"
-		                                    f"Entry updated by: {interaction.user.name}")
-		LoggedMessageTransactions().track(message, userid, LoggedMessageType.AGE_LOG)
+		no_log = ""
+		if age_log is None :
+			# Never another channel instead: that one may be public.
+			no_log = "\n-# This was not logged: the age log channel isn't set or no longer exists. Set one with `/config channels`."
+		else :
+			message = await send_message(age_log, f"USER {operation.upper()}\n"
+			                                    f"{dob_field}"
+			                                    f"UID: {userid}\n"
+			                                    f"Entry updated by: {interaction.user.name}")
+			LoggedMessageTransactions().track(message, userid, LoggedMessageType.AGE_LOG)
 		# Sent directly rather than queued so the message can be tracked: it repeats the date of birth.
 		try :
-			echo = await send_message(interaction.channel, f"{operation} <@{userid}>({userid}) date of birth with dob: {dob}")
+			echo = await send_message(interaction.channel, f"{operation} <@{userid}>({userid}) date of birth with dob: {dob}{no_log}")
 			LoggedMessageTransactions().track(echo, userid, LoggedMessageType.AGE_LOG)
 		except (discord.HTTPException, NoPermissionException) as e :
 			logging.info(f"Could not post the age log confirmation in {interaction.guild.id}: {e}")

@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 import discord
-from matplotlib import pyplot as plt
 
 from classes.charts import JoinHistoryCharts
 from classes.support import quickleaves
@@ -268,14 +267,13 @@ async def send(bot, now: datetime = None) -> bool :
 	try :
 		data = await asyncio.to_thread(JoinHistoryTransactions().join_leave_graph_data, None, 7)
 		chart = JoinHistoryCharts(data, 7).getBarChart()
-		plt.close("all")
 	except Exception as e :
 		# The numbers are still worth posting without the picture.
 		logging.error(f"Weekly report chart failed: {e}", exc_info=True)
 		chart = None
 
 	try :
-		files = [discord.File(chart.filename, filename=chart.filename)] if chart and chart.filename else []
+		files = [discord.File(chart.filename, filename="chart.png")] if chart and chart.filename else []
 		await channel.send(embeds=embeds, files=files)
 		return True
 	except Exception as e :

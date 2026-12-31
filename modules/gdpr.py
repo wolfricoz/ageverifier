@@ -5,6 +5,7 @@ These commands are available to all users.
 """
 import asyncio
 import io
+import logging
 import os
 
 import discord
@@ -46,7 +47,8 @@ class gdpr(commands.GroupCog, description="Commands related to your data and pri
 
 		user = UserTransactions().get_user(interaction.user.id)
 		if user is None or user.date_of_birth is None :
-			await send_response(interaction, "No data found for you.")
+			await send_response(interaction, "We have no date of birth stored for you, so there is no verification to remove. "
+			                                 "`/gdpr data` shows everything we do store about you.", ephemeral=True)
 			return
 		text = """You have requested to have your data removed under GDPR. 
 
@@ -67,6 +69,8 @@ If you want to continue, please confirm your request."""
 		**Permissions:**
 		- No special permissions are needed. This command can be used by anyone to request their own data.
 		"""
+		# Collecting everything can take longer than Discord's 3 seconds.
+		await interaction.response.defer(ephemeral=True)
 		dev = os.getenv('DEV')
 		supportguild = os.getenv("SUPPORTGUILD")
 		server = self.bot.get_guild(int(supportguild if supportguild else 0))
@@ -75,24 +79,30 @@ If you want to continue, please confirm your request."""
 		if server:
 			invite_channel = server.get_channel_or_thread(int(dev if dev else 0))
 			if invite_channel :
-				invite = await invite_channel.create_invite(max_age=3600, max_uses=1,
-				                                            reason="GDPR data request")
+				try :
+					invite = await invite_channel.create_invite(max_age=3600, max_uses=1,
+					                                            reason="GDPR data request")
+				except discord.HTTPException as e :
+					# The support invite is an extra; the member's data matters more.
+					logging.warning(f"Could not create the support invite for a data request: {e}")
 
 
 		# The summary is kept under Discord's 2000 characters; everything is in the attached file.
 		summary = await asyncio.to_thread(build_summary, interaction.user.id, interaction.user.mention, str(invite))
 		if summary is None :
-			await interaction.user.send(f"**__User Data Request__**"
-			                            f"\nUser: {interaction.user.mention}({interaction.user.id})"
-			                            f"\n**No data found for you.**")
+			await send_response(interaction, "No data found for you.", ephemeral=True)
 			return
 
 		export = await asyncio.to_thread(build_export, interaction.user.id)
 		export_file = discord.File(io.BytesIO(export.encode()), filename=f"ageverifier-data-{interaction.user.id}.txt") if export else None
 
-		await interaction.user.send(summary, file=export_file)
-
-		await send_response(interaction, "Your data will be sent to you through DM..", ephemeral=True)
+		try :
+			await interaction.user.send(summary, file=export_file)
+		except discord.Forbidden :
+			await send_response(interaction, "We couldn't DM you. Allow direct messages from this server in its Privacy "
+			                                 "Settings, then run `/gdpr data` again.", ephemeral=True)
+			return
+		await send_response(interaction, "Your data has been sent to you by DM.", ephemeral=True)
 
 
 async def setup(bot) :

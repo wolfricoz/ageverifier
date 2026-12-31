@@ -22,6 +22,10 @@ async def has_onboarding(guild: discord.Guild) -> bool :
 
 
 async def welcome_user(member) :
+	if member.bot is True :
+		# A bot can't verify: it gets the join roles, but no verify message and no place in the join statistics.
+		await add_join_roles(member)
+		return
 	logging.info("Welcoming user " + str(member.id) + " to " + str(member.guild.id))
 	JoinHistoryTransactions().add(member.id, member.guild.id, JoinHistoryStatus.NEW)
 	warning = ""
@@ -32,8 +36,7 @@ async def welcome_user(member) :
 		warning = "WARNING: Lobby channel not set, please configure your lobby with `/config channels`"
 		channel = find_first_accessible_text_channel(member.guild)
 	await add_join_roles(member)
-	welcome_enabled = ConfigData().get_key(member.guild.id, "send_join_message", "enabled")
-	if welcome_enabled.lower() == "disabled" :
+	if not ConfigData().get_toggle(member.guild.id, "send_join_message", default="ENABLED") :
 		return
 	template = stored_message(member.guild.id, "server_join_message")
 	destination = get_destination(member.guild.id, "server_join_message")
@@ -71,8 +74,10 @@ async def welcome_user(member) :
 async def add_join_roles(member) -> bool:
 	try :
 		roles = [member.guild.get_role(int(role)) for role in
-		         ConfigData().get_key_or_none(member.guild.id, "server_join_role")]
-		if roles is None or len(roles) <= 0 :
+		         ConfigData().get_key_or_none(member.guild.id, "server_join_role") or []]
+		# A role deleted in Discord is None, and one None in the list would stop all the others.
+		roles = [role for role in roles if role is not None]
+		if not roles :
 			return False
 		await member.add_roles(*roles)
 		return True
@@ -82,16 +87,24 @@ async def add_join_roles(member) -> bool:
 		                              purpose="give new members the roles set as server_join_role")
 		return False
 	except Exception as e :
-		print(e)
+		logging.warning(f"Could not give {member.id} the join roles in {member.guild.id}: {e}")
 		return False
 
 
-def find_invite_by_code(invite_list, code) :
-	"""makes an invite dictionary"""
-	for inv in invite_list :
-		if inv.code == code :
-			return inv
-	return None
+def find_used_invites(before: list[discord.Invite] | None, after: list[discord.Invite]) -> list[discord.Invite] :
+	"""The invites that gained a use between the two lists; more than one when members joined at the same time.
+	Empty when that can't be told, such as when the earlier list isn't known."""
+	if before is None :
+		return []
+	uses = {invite.code : invite.uses or 0 for invite in before if invite is not None}
+	used = [invite for invite in after if (invite.uses or 0) > uses.get(invite.code, 0)]
+	if used :
+		return used
+	# Discord deletes an invite on its last use, so that one is only in the earlier list.
+	current = {invite.code for invite in after}
+	spent = [invite for invite in before if invite is not None and invite.code not in current
+	         and invite.max_uses and (invite.uses or 0) + 1 >= invite.max_uses]
+	return spent if len(spent) == 1 else []
 
 
 async def create_embed(title, fields) :
@@ -106,15 +119,18 @@ async def invite_info(bot, member: discord.Member) :
 	if infochannel is None :
 		logging.info(f"{member.guild.name} doesn't have invite info setup")
 		return
-	if member.guild.id not in bot.invites:
-		bot.invites[member.guild.id] = {}
-	invites_before_join = bot.invites[member.guild.id]
+	used_invites = []
 	try :
 		invites_after_join = await member.guild.invites()
+		used_invites = find_used_invites(bot.invites.get(member.guild.id), invites_after_join)
+		bot.invites[member.guild.id] = invites_after_join
 	except discord.Forbidden :
 		await PermissionNotice.notify(member.guild, missing=["manage_guild"],
 		                              purpose="read invite data for invite logging")
 		return
+	except discord.HTTPException as e :
+		# Rate limited, say: the join is still worth logging without its invite.
+		logging.info(f"Could not fetch invites for {member.guild.name}: {e}")
 	userdata = UserTransactions().get_user(member.id)
 	fields = {
 		"user id"            : member.id,
@@ -125,17 +141,10 @@ async def invite_info(bot, member: discord.Member) :
 		"account flags"      : ", ".join([flag[0] for flag in member.public_flags if flag[1] is True]),
 		"in database?"       : "Yes" if userdata else "No"
 	}
-	try:
-		for invite in invites_before_join :
-			if invite is None:
-				continue
-
-			if invite.uses < find_invite_by_code(invites_after_join, invite.code).uses :
-				fields["Invite Code"] = invite.code
-				fields["Code created by"] = invite.inviter.name
-				bot.invites[member.guild.id] = invites_after_join
-	except Exception as e :
-		logging.warning(e)
+	if used_invites :
+		fields["Invite Code"] = " or ".join(invite.code for invite in used_invites)[:1024]
+		fields["Code created by"] = " or ".join(
+			invite.inviter.name if invite.inviter else "unknown" for invite in used_invites)[:1024]
 	embed = await create_embed(
 		title=f"{member.name} joined {member.guild.name}",
 		fields=fields

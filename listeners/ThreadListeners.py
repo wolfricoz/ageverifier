@@ -5,6 +5,7 @@ import discord
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
 
+from classes.support.loops import keep_running
 from databases.transactions.ConfigData import ConfigData
 from resources.data.config_variables import channelchoices
 
@@ -42,6 +43,7 @@ class ThreadListeners(Cog) :
 			await reopen_thread(after)
 
 	@tasks.loop(hours=24)
+	@keep_running
 	async def reopen_config_threads(self) -> None :
 		"""Catches config threads that were archived while the bot was offline."""
 		for guild in self.bot.guilds :

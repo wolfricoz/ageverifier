@@ -18,6 +18,11 @@ from databases.transactions.DatabaseTransactions import DatabaseTransactions
 from resources.data.config_variables import GDPR_REMOVAL_GRACE_DAYS, IP_RETENTION_DAYS
 
 
+# Holds the join history that was unlinked from its members (classes.support.RetentionPolicy). Never expires:
+# deleting this user would delete all of that history with it.
+ANONYMOUS_USER_ID = 1
+
+
 class UserTransactions(DatabaseTransactions) :
 
 
@@ -191,7 +196,9 @@ class UserTransactions(DatabaseTransactions) :
 				self.commit(session)
 				logging.info(f"User {userid} permanently deleted by {guildname} ")
 				return True
-			except sqlalchemy.exc.IntegrityError :
+			except (sqlalchemy.exc.IntegrityError, CommitError) as e :
+				# commit() turns every database error into CommitError.
+				logging.error(f"Could not permanently delete user {userid}: {e!r}", exc_info=True)
 				session.rollback()
 				return False
 
@@ -299,7 +306,8 @@ class UserTransactions(DatabaseTransactions) :
 	def get_all_expired(self):
 		with self.createsession() as session:
 			# Fetches users that have not updated their entry in over 365 days
-			return session.execute(text("select uid, entry from users where entry < NOW() - INTERVAL '365 days'")).all()
+			return session.execute(text("select uid, entry from users where entry < NOW() - INTERVAL '365 days' and uid <> :anonymous"),
+			                       {"anonymous" : ANONYMOUS_USER_ID}).all()
 
 	def clear_expired_ips(self) :
 		"""

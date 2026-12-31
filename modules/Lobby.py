@@ -13,7 +13,7 @@ import classes.permissions as permissions
 from classes.AgeCalculations import AgeCalculations
 from classes.config.utils import is_unset
 from classes.idverify import verify
-from classes.lobby.Clean import clean_lobby
+from classes.lobby.Clean import clean_lobby, waiting_in_lobby
 from classes.lobbyprocess import LobbyProcess
 from classes.permissions_notice import PermissionNotice
 from classes.premium import show_hint
@@ -104,7 +104,8 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
 		dob = await AgeCalculations.validatedob(dob, interaction)
 		if dob is False :
 			return
-		await verify(user, interaction, dob, process)
+		if await verify(user, interaction, dob, process) :
+			await interaction.followup.send(f"{user.mention} has been ID verified.", ephemeral=True)
 
 	@app_commands.command(description="Moves a user who has already been verified back into the lobby.")
 	@app_commands.checks.has_permissions(manage_messages=True)
@@ -181,7 +182,7 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
 	async def raid_purge(self, interaction: discord.Interaction, days: int = 30, dry_run: bool = False) :
 		"""
         Kicks all users who joined during a suspected raid.
-        This command looks at the join messages in the lobby channel within a specified number of days and kicks all mentioned users.
+        This command looks at the join messages in the lobby channel within a specified number of days and kicks the members they mention who joined in that time and are still waiting to verify.
         You will be shown how many members would be kicked, and asked for confirmation before the purge begins. Use `dry_run` to only see the list.
 
         **Permissions:**
@@ -204,16 +205,20 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
 			                               purpose="purge the lobby")
 			return
 
-		cutoff = datetime.datetime.now() - datetime.timedelta(days=days)
+		cutoff = datetime.datetime.now(tz=datetime.UTC) - datetime.timedelta(days=days)
 		join_messages, members = [], {}
 		async for message in lobby_channel.history(limit=None, after=cutoff) :
 			if not message.author.bot :
 				continue
+			# Any bot can mention anyone here, so a mention alone is no reason to kick. Members who already left are Users.
+			raiders = [member for member in message.mentions if isinstance(member, discord.Member)
+			           and member.joined_at is not None and member.joined_at >= cutoff
+			           and not member.guild_permissions.manage_messages and waiting_in_lobby(member)]
+			if not raiders :
+				# Also keeps the verify button posted with /lobby button, which mentions nobody.
+				continue
 			join_messages.append(message)
-			for member in message.mentions :
-				# Members who already left can't be kicked again.
-				if isinstance(member, discord.Member) :
-					members[member.id] = member
+			members.update({member.id : member for member in raiders})
 		period = f"the last {plural(days, 'day')}"
 		if not members :
 			await send_response(interaction, f"Nobody who joined in {period} is still in the lobby, so there is nothing to purge.",

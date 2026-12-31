@@ -3,11 +3,12 @@ import logging
 from abc import ABC, abstractmethod
 
 import discord
-from discord_py_utilities.exceptions import NoPermissionException
+from discord_py_utilities.exceptions import NoChannelException, NoPermissionException
 from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_guild_permissions
 
 from classes.gdpr import pending_removal_date
+from classes.messagedestination import send_dm
 from classes.permissions_notice import PermissionNotice
 from classes.responses import send_response
 from classes.verification.idlistnotice import notify_added_to_id_list
@@ -22,6 +23,13 @@ from databases.transactions.LoggedMessageTransactions import LoggedMessageTransa
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from resources.data.IDVerificationMessage import create_message
 from views.buttons.idsubmitbutton import IdSubmitButton
+
+
+def owner_ping(guild: discord.Guild) -> str :
+	"""The owner's mention when PING_OWNER_ON_FAILURE is on, else "". By id: the owner isn't always cached."""
+	if guild.owner_id is None or not ConfigData().get_toggle(guild.id, "ping_owner_on_failure") :
+		return ""
+	return f"<@{guild.owner_id}>"
 
 
 class IdCheck(ABC) :
@@ -95,10 +103,8 @@ class IdCheck(ABC) :
 				await IdCheck.add_check(interaction.user, interaction.guild, message["channel-message"])
 			lobbymod = interaction.guild.get_channel_or_thread(
 				ConfigData().get_key_int_or_zero(interaction.guild.id, "approval_channel"))
-			debug_message = await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}\n" + message.get('channel-message', "Message not found."))
-			# Tracked for GDPR removal: the content carries the raw date of birth.
-			LoggedMessageTransactions().track(debug_message, interaction.user.id, LoggedMessageType.APPROVAL)
-			await IdCheck.auto_kick(interaction.user, m_key, interaction.guild, channel, message.get('channel-message', "Message not found."))
+			await IdCheck.post_debug(lobbymod, interaction.user, age, dob, message.get('channel-message', "Message not found."))
+			await IdCheck.auto_kick(interaction.user, m_key, interaction.guild, channel)
 
 			return
 		if verify_button :
@@ -111,12 +117,15 @@ class IdCheck(ABC) :
 		                value="Please contact the user to complete their ID check. They must submit a valid ID. Do not share or store the ID outside of authorized verification staff. Any abuse results in immediate blacklisting. If the issue may be a typo, you may allow a retry by removing them from the ID check list.", )
 		embed.set_footer(text=f"{interaction.user.id}")
 		IdCheck.add_pending_removal_notice(embed, interaction.user.id)
+		if id_check and message.get("channel-message", None) :
+			# Before the staff message, so a channel the bot can't post in doesn't keep the member off the list.
+			JoinHistoryTransactions().update(interaction.user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
+			await IdCheck.add_check(interaction.user, interaction.guild,
+			                        message.get("channel-message", f"No message set for {message}"))
 		await notify_agecheck(interaction.client, interaction.guild, interaction.user, embed)
 		try :
-
-
 			id_check_message = await send_message(channel,
-			                   f"{f'{interaction.guild.owner.mention}' if ConfigData().get_key(interaction.guild.id, "ping_owner_on_failure") == 'ENABLED' else ''} -# Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}",
+			                   f"{owner_ping(interaction.guild)} -# Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}",
 			                   embed=embed,
 			                   view=view)
 			# Tracked for GDPR removal: the content carries the raw date of birth.
@@ -125,15 +134,27 @@ class IdCheck(ABC) :
 			                                                                              "Thank you for submitting your age and date of birth, a staff member will contact you soon because of a discrepancy.")
 			                    ,
 			                    ephemeral=True)
-		except (discord.Forbidden, NoPermissionException) :
+		except (discord.Forbidden, NoPermissionException, NoChannelException) :
 			# send_message raises NoPermissionException, not Forbidden. The member can't fix this, so staff get the notice.
 			await PermissionNotice.notify(interaction.guild, channel=channel, purpose="post ID check requests")
 			await send_response(interaction, IdCheck.STAFF_UNREACHABLE_MESSAGE, ephemeral=True)
 
-		if id_check and message.get("channel-message", None) :
-			JoinHistoryTransactions().update(interaction.user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
-			await IdCheck.add_check(interaction.user, interaction.guild,
-			                        message.get("channel-message", f"No message set for {message}"))
+		await IdCheck.auto_kick(interaction.user, m_key, interaction.guild, channel)
+
+	@staticmethod
+	async def post_debug(lobbymod, user: discord.abc.User, age, dob, text: str) -> None :
+		"""Tells staff about an attempt the member may retry. Never raises: the member has been answered already."""
+		if lobbymod is None :
+			logging.info(f"No approval channel to report the attempt of {user.id} in.")
+			return
+		try :
+			debug_message = await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {user.mention}\n{text}")
+		except discord.HTTPException as e :
+			logging.info(f"Could not report the attempt of {user.id} in {lobbymod.guild.id}: {e}")
+			await PermissionNotice.notify(lobbymod.guild, channel=lobbymod, purpose="post age verification notices")
+			return
+		# Tracked for GDPR removal: the content carries the raw date of birth.
+		LoggedMessageTransactions().track(debug_message, user.id, LoggedMessageType.APPROVAL)
 
 	@staticmethod
 	@abstractmethod
@@ -186,14 +207,12 @@ class IdCheck(ABC) :
 
 		# For the discrepancy cases that previously used send_response, DM the user and log to lobby mod channel.
 		if m_key in ['mismatch', 'age_too_high', 'below_minimum_age'] :
-			await send_message(user, message.get("user-message",
-			                                     "There was an issue with the age and date of birth you provided. Please try again."))
+			# Closed DMs are the member's setting; staff still have to hear about the attempt.
+			await send_dm(user, message.get("user-message",
+			                                "There was an issue with the age and date of birth you provided. Please try again."))
 			lobbymod = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "approval_channel"))
-			if lobbymod :
-				debug_message = await lobbymod.send(
-					f"Lobby Debug] Age: {age} dob {dob} userid: {user.mention}\n" + message.get('channel-message'))
-				# Tracked for GDPR removal: the content carries the raw date of birth.
-				LoggedMessageTransactions().track(debug_message, user.id, LoggedMessageType.APPROVAL)
+			await IdCheck.post_debug(lobbymod, user, age, dob, message.get('channel-message'))
+			await IdCheck.auto_kick(user, m_key, guild, channel)
 			return
 
 		if verify_button :
@@ -206,27 +225,27 @@ class IdCheck(ABC) :
 		                value="Please contact the user to complete their ID check. They must submit a valid ID. Do not share or store the ID outside of authorized verification staff. Any abuse results in immediate blacklisting. If the issue may be a typo, you may allow a retry by removing them from the ID check list.")
 		embed.set_footer(text=f"{user.id}")
 		IdCheck.add_pending_removal_notice(embed, user.id)
+		if id_check and message.get("channel-message", None) :
+			# Before the staff message, like send_check.
+			JoinHistoryTransactions().update(user.id, guild.id, JoinHistoryStatus.IDCHECK)
+			await IdCheck.add_check(user, guild, message.get("channel-message", f"No message set for {message}"))
 		await notify_agecheck(bot, guild, user, embed)
 
 		try :
 			id_check_message = await send_message(channel,
-			                   f"{f'{guild.owner.mention}' if ConfigData().get_key(guild.id, "ping_owner_on_failure") == 'ENABLED' else ''} -# Lobby Debug] Age: {age} dob {dob} userid: {user.mention}",
+			                   f"{owner_ping(guild)} -# Lobby Debug] Age: {age} dob {dob} userid: {user.mention}",
 			                   embed=embed,
 			                   view=view)
 			# Tracked for GDPR removal: the content carries the raw date of birth.
 			LoggedMessageTransactions().track(id_check_message, user.id, LoggedMessageType.ID_CHECK)
-			await send_message(user, user.mention + " " + message.get("user-message",
-			                                                          "Thank you for submitting your age and date of birth, a staff member will contact you soon because of a discrepancy."))
-		except (discord.Forbidden, NoPermissionException) :
+			await send_dm(user, user.mention + " " + message.get("user-message",
+			                                                     "Thank you for submitting your age and date of birth, a staff member will contact you soon because of a discrepancy."))
+		except (discord.Forbidden, NoPermissionException, NoChannelException) :
 			await PermissionNotice.notify(guild, channel=channel, purpose="post ID check requests")
 			# The member may have DMs closed; that is their setting, not a server problem.
-			await send_message(user, IdCheck.STAFF_UNREACHABLE_MESSAGE, error_mode='ignore')
+			await send_dm(user, IdCheck.STAFF_UNREACHABLE_MESSAGE)
 
-		if id_check and message.get("channel-message", None) :
-			JoinHistoryTransactions().update(user.id, guild.id, JoinHistoryStatus.IDCHECK)
-			await IdCheck.add_check(user, guild, message.get("channel-message", f"No message set for {message}"))
-
-		await IdCheck.auto_kick(user, m_key, guild, channel, message.get('channel-message', "Message not found."))
+		await IdCheck.auto_kick(user, m_key, guild, channel)
 
 	@staticmethod
 	async def stop_below_minimum_age(interaction: discord.Interaction, dob: str, age: int) -> bool :
@@ -284,7 +303,11 @@ class IdCheck(ABC) :
 
 	@staticmethod
 	@abstractmethod
-	async def auto_kick(member: discord.Member, discrepancy, guild: discord.Guild, channel, reason) :
+	async def auto_kick(member: discord.Member, discrepancy, guild: discord.Guild, channel) :
+		"""Kicks the member when the toggle for this discrepancy is on.
+
+		Neither message quotes the staff notice: for a date of birth mismatch that names the recorded date, which
+		would tell whoever is using the account what to enter next time."""
 		kick_message = None
 		staff_message = None
 		if discrepancy in ['underage', 'below_minimum_age'] :
@@ -296,18 +319,17 @@ class IdCheck(ABC) :
 			minimum_age = AgeRoleTransactions().get_minimum_age(guild.id)
 
 			kick_message = (
-				f"You have been removed from the server because you do not meet the minimum age requirement. You may rejoin once you meet the minimum age required of {minimum_age}."
+				f"You have been removed from the server because you do not meet the minimum age requirement. You may rejoin once you meet the minimum age required of {minimum_age or 18}."
 			)
 			staff_message = f"{member.name} doesn't meet the minimum age requirement and has been kicked."
 
-		if ConfigData().get_toggle(guild.id, "AUTOKICK_ON_DISCREPANCY"):
+		# Already being on the ID list isn't a discrepancy; those members are asked for their ID instead.
+		elif discrepancy != 'id_check' and ConfigData().get_toggle(guild.id, "AUTOKICK_ON_DISCREPANCY"):
 			kick_message = (
 				"You've been removed from the server because the age and date of birth "
 				"you provided during verification did not match. If you believe this was "
 				"a genuine mistake, you're welcome to contact server staff to appeal."
 			)
-			if reason :
-				kick_message += f"\n\n{reason}"
 			staff_message = f"{member.name} had a discrepancy and has been automatically kicked!"
 
 		# We only kick if a kick reason is set.
@@ -317,7 +339,7 @@ class IdCheck(ABC) :
 		if missing := check_missing_guild_permissions(guild, ["kick_members"]) :
 			await PermissionNotice.notify(guild, missing=missing, purpose="auto-kick members who fail age verification")
 			return
-		await send_message(member, kick_message, error_mode='ignore')
+		await send_dm(member, kick_message)
 		try :
 			await member.kick(reason=kick_message)
 		except discord.Forbidden :
@@ -326,7 +348,12 @@ class IdCheck(ABC) :
 			                              purpose=f"auto-kick {member.name}, whose highest role is above AgeVerifier's")
 			return
 		logging.info(f"[Autokick] Kicked {member}({member.id}) from {guild.name}({guild.id}) for discrepancy: {discrepancy}")
-		await channel.send(f"[Autokick] {staff_message}")
+		if channel is None :
+			return
+		try :
+			await channel.send(f"[Autokick] {staff_message}")
+		except discord.HTTPException as e :
+			logging.info(f"Could not report the autokick of {member.id} in {guild.id}: {e}")
 
 	@staticmethod
 	@abstractmethod
@@ -347,7 +374,7 @@ class IdCheck(ABC) :
 		view = IdVerifyButton()
 
 		id_log_message = await send_message(idlog,
-		                   f"{f'{guild.owner.mention}\n' if ConfigData().get_toggle(guild.id, "ping_owner_on_failure", "ENABLED", "DISABLED" ) else ''}"
+		                   f"{f'{owner_ping(guild)}\n' if owner_ping(guild) else ''}"
 		                   f"-# Custom idcheck for {user.mention}",
 		                   embed=embed,
 		                   view=view)
@@ -356,18 +383,21 @@ class IdCheck(ABC) :
 
 	@staticmethod
 	@abstractmethod
-	async def send_id_check(interaction: discord.Interaction, user: discord.User | discord.Member, idcheck: IdVerification):
+	async def send_id_check(interaction: discord.Interaction, user: discord.User | discord.Member, idcheck: IdVerification) -> bool :
+		"""DMs the member the ID request and tells staff how that went. True when it was delivered."""
 		try:
 			embed = discord.Embed(title="ID Verification", description=create_message(interaction, min_age=AgeRoleTransactions().get_minimum_age(interaction.guild.id), member=user))
 			embed.set_footer(text=f"{interaction.guild.id}")
-			embed.add_field(name="ID Check", value=idcheck.reason, inline=False)
+			embed.add_field(name="ID Check", value=idcheck.reason or "No reason given", inline=False)
 			await user.create_dm()
 			await send_message(user, embed=embed, view=IdSubmitButton())
 			await send_response(interaction, "Successfully sent ID verification request!", ephemeral=True)
+			return True
 
-		except (discord.Forbidden, discord.NotFound):
+		except (discord.Forbidden, discord.NotFound, NoPermissionException):
 			await send_response(interaction, "Could not DM user.", ephemeral=True)
 		except Exception as e :
 			await send_response(interaction, f"Could not DM user due to an error: {e}", ephemeral=True)
+		return False
 
 

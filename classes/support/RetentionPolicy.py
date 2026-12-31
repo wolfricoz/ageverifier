@@ -8,7 +8,7 @@ from databases.transactions.DobAccessLogTransactions import DobAccessLogTransact
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
 from databases.transactions.LoggedMessageTransactions import LoggedMessageTransactions
 from databases.transactions.PremiumOfferTransactions import PremiumOfferTransactions
-from databases.transactions.UserTransactions import UserTransactions
+from databases.transactions.UserTransactions import ANONYMOUS_USER_ID, UserTransactions
 from databases.transactions.WebsiteDataTransactions import WebsiteDataTransactions
 from resources.data.config_variables import OFFER_RETENTION_DAYS
 from resources.data.config_variables import DOB_ACCESS_LOG_RETENTION_DAYS, LOBBY_LOG_DELETES_PER_RUN, \
@@ -19,11 +19,9 @@ LOBBY_LOG_CHANNEL_KEYS = ("age_log", "reverify_age_log")
 
 
 def enforce_data_retention_policy() :
-	UserTransactions().add_user_empty(1)
-	user = UserTransactions().get_user(1)
-	logging.info("loaded anonimous user")
+	UserTransactions().add_user_empty(ANONYMOUS_USER_ID)
 	# We anonymize the join history transactions to keep our statistics without linking it to users
-	result = JoinHistoryTransactions().anonymize_data(user.uid)
+	result = JoinHistoryTransactions().anonymize_data(ANONYMOUS_USER_ID)
 	logging.info(f"Anonymized {result.rowcount} Join History Transactions")
 	# We don't make statistics of this table, so we clean it up for space.
 	result = WebsiteDataTransactions().clean_table()

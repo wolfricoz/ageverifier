@@ -1,3 +1,4 @@
+import io
 import logging
 import os
 from datetime import UTC, datetime, timedelta
@@ -20,8 +21,10 @@ def waiting_in_lobby(member: discord.Member) -> bool :
 	"""Whether the member still has to verify, so a cleanup may kick them.
 
 	Verification takes the lobby roles away, so holding one means they are waiting. A server without lobby roles is
-	judged by the roles verification gives and by whether AgeVerifier verified the member there.
+	judged by the roles verification gives and by whether AgeVerifier verified the member there. Bots never verify.
 	"""
+	if member.bot is True :
+		return False
 	held = {role.id for role in member.roles}
 	config = ConfigData()
 	lobby_roles = (config.get_key_or_none(member.guild.id, "server_join_role") or []) + (
@@ -40,18 +43,20 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 	logging.info(f"cleaning lobby for {guild.name} with variables:")
 	logging.info(f" {guild.id}: clean: {clean}, kick: {kick}, custom_days: {custom_days}")
 	count_messages = 0
-	kicked_users = []
+	kicked_users = {}
 	lobby_channel = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "server_join_channel"))
 	mod_lobby = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "approval_channel"))
 	days = ConfigData().get_key_int_or_zero(guild.id, "clean_lobby_days")
-	guild_db = ServerTransactions().get(guild.id)
-	removal_message = (
-		f"You have been removed from the server due to {plural(days, 'day')} of inactivity. "
-		f"If you’d like to rejoin, you’re always welcome back! Here’s a new invite link: {guild_db.invite}"
-	)
-	info_message = "[NOTICE] All actions are taken through the queue system, meaning you may not see immediate results. The bot may take 10m to 24 hours depending on the amount of messages.\n"
 	if custom_days:
 		days = custom_days
+	guild_db = ServerTransactions().get(guild.id)
+	invite = guild_db.invite if guild_db else None
+	removal_message = (
+		f"You have been removed from the server due to {plural(days, 'day')} of inactivity. "
+		f"If you’d like to rejoin, you’re always welcome back!"
+		f"{f' Here’s a new invite link: {invite}' if invite else ''}"
+	)
+	info_message = "[NOTICE] All actions are taken through the queue system, meaning you may not see immediate results. The bot may take 10m to 24 hours depending on the amount of messages.\n"
 
 	if not lobby_channel :
 		logging.warning(f"[clean-up] No lobby channel found for {guild.name}")
@@ -93,38 +98,39 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 			member = guild.get_member(user.id)
 			if member and member.guild_permissions.manage_messages :
 				continue
-			count_messages += 1
 			# An old message only means the member waited that long if they joined before it. Someone who left
 			# and rejoined still has the old welcome message from their first join, and was kicked on it.
 			# joined_at can be None (Discord doesn't always send it); without it we can't tell, so don't kick.
 			# Verified members keep their old welcome message too when it wasn't cleaned up, so check they still wait.
 			waited_too_long = (member is not None and member.joined_at is not None and member.joined_at <= removal_date
 			                   and waiting_in_lobby(member))
-			if waited_too_long :
-				display_name = member.global_name or member.name
-				if display_name and display_name not in kicked_users:
-					kicked_users.append(display_name)
-			if not DEBUG :
+			# A member can have several old messages; one kick is enough.
+			if waited_too_long and member.id not in kicked_users :
+				kicked_users[member.id] = member.global_name or member.name
 				# Only DM the members actually removed; someone who already left was never removed by us.
-				if kick and waited_too_long :
+				if kick and not DEBUG :
 					Queue().add(member.send(removal_message), 0)
 					Queue().add(member.kick(reason=f"In lobby for more than {plural(days, 'day')}"), 0)
-				# The message is stale either way, so it goes; otherwise every daily run would look at it again.
-				count_messages += await clean_messages([message], clean)
+			# The message is stale either way, so it goes; otherwise every daily run would look at it again.
+			count_messages += await clean_messages([message], clean and not DEBUG)
 		except Exception as e:
 			logging.error(f"[clean-up] {guild.name}: {e}")
-	if count_messages < 1 and len(kicked_users) < 1 :
+	# A dry run reports what would happen; otherwise only what was done, not what was switched off or skipped.
+	kicked_names = list(kicked_users.values()) if kick or dry_run else []
+	if not clean and not dry_run :
+		count_messages = 0
+	if mod_lobby is None :
+		logging.info(f"[clean-up] No approval channel to report to in {guild.name}")
+		return
+	if count_messages < 1 and not kicked_names and not skipped :
 		await send_message(mod_lobby, f"Nothing to clean up!")
 		return
-
-	if not os.path.isdir('temp') :
-		os.mkdir('temp')
 
 	if dry_run:
 		info_message = "[NOTICE] Ran in dry mode: No user have been kicked or messages have been removed.\n"
 	if skipped:
 		info_message += f"[NOTICE] Skipped {' and '.join(skipped)}: AgeVerifier is missing permissions. Staff were sent a notice with the fix.\n"
-	await send_to_channel(mod_lobby, kicked_users, count_messages, info_message)
+	await send_to_channel(mod_lobby, kicked_names, count_messages, info_message)
 	return mod_lobby
 
 
@@ -140,18 +146,16 @@ async def clean_messages(messages : list[discord.Message], clean):
 
 
 async def send_to_channel(mod_lobby: discord.TextChannel, kicked_users: list, count_messages: int, info_message: str):
-	with open("temp/kicked.txt", "w") as file :
-		if not kicked_users:
-			kicked_users = ["No users kicked"]
-
-		str_kicked = "\n".join(str(name) if name is not None else "Unknown User" for name in kicked_users)
-		file.write("=== Lobby Clean Up ===\n")
-		file.write(info_message)
-		file.write(f"Amount of messages to be cleaned up: {count_messages}\n")
-		file.write("These users were queue'd for removal during the purge:\n")
-		file.write(str_kicked)
-	await mod_lobby.send(
-		f"[Automatic Lobby Cleanup] cleaned up {len(kicked_users)} users and {count_messages} messages",
-		file=discord.File(file.name, "autocleanup.txt")
+	names = "\n".join(str(name) if name is not None else "Unknown User" for name in kicked_users) or "No users kicked"
+	report = (
+		"=== Lobby Clean Up ===\n"
+		f"{info_message}"
+		f"Amount of messages to be cleaned up: {count_messages}\n"
+		"These users were queue'd for removal during the purge:\n"
+		f"{names}"
 	)
-	os.remove("temp/kicked.txt")
+	# In memory: with one file on disk, two servers cleaning up at once could get each other's list.
+	await mod_lobby.send(
+		f"[Automatic Lobby Cleanup] cleaned up {plural(len(kicked_users), 'user')} and {plural(count_messages, 'message')}",
+		file=discord.File(io.BytesIO(report.encode()), "autocleanup.txt")
+	)

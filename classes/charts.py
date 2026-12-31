@@ -1,5 +1,6 @@
 import logging
 import os
+import uuid
 
 import numpy as np
 from matplotlib import pyplot as plt
@@ -14,6 +15,17 @@ plt.rcParams['axes.spines.top'] = False
 plt.rcParams['axes.spines.bottom'] = False
 plt.rcParams['xtick.bottom'] = False
 plt.rcParams['ytick.left'] = False
+
+
+def save_chart(fig, name: str) -> str :
+	"""Saves and closes the figure. Every chart gets its own file: with a fixed name, two servers asking at once
+	could get each other's chart, and pyplot keeps every figure that isn't closed in memory."""
+	filename = f"{name}_{uuid.uuid4().hex}.png"
+	try :
+		plt.savefig(filename)
+	finally :
+		plt.close(fig)
+	return filename
 
 
 class JoinHistoryCharts :
@@ -99,8 +111,7 @@ class JoinHistoryCharts :
 
 
 		# Save the plot
-		self.filename = 'records_by_status_stacked_bar_graph.png'
-		plt.savefig(self.filename)
+		self.filename = save_chart(fig, 'records_by_status_stacked_bar_graph')
 		return self
 
 	def getPieChart(self) :
@@ -139,8 +150,7 @@ class JoinHistoryCharts :
 		# plt.grid(True, color='gray', linestyle='--', alpha=0.6, axis='y')
 
 		plt.tight_layout()
-		self.filename = 'records_by_status_pie_chart.png'
-		plt.savefig(self.filename)
+		self.filename = save_chart(fig, 'records_by_status_pie_chart')
 		return self
 
 
@@ -155,7 +165,6 @@ class AgeCharts :
 		self.data = data
 
 	def getAgeDistributionChart(self) :
-		logging.info(self.data)
 		graph_data = {}
 		age_groups = {
 			"18-24" : {
@@ -203,11 +212,9 @@ class AgeCharts :
 						graph_data[age_group.get('name')] = 0
 					graph_data[age_group.get('name')] += 1
 					break
-		print(graph_data)
 		if not graph_data :
 			# pie() raises "All wedge sizes are zero" on an empty chart; the caller reports there is nothing to show.
 			return None
-		self.filename = 'age_distribution_chart.png'
 		fig, ax = plt.subplots(figsize=(12, 5))
 		ax.pie(graph_data.values(), labels=list(graph_data.keys()), autopct='%1.1f%%')
 
@@ -218,8 +225,7 @@ class AgeCharts :
 		# plt.grid(True, color='gray', linestyle='--', alpha=0.6, axis='y')
 
 		plt.tight_layout()
-		self.filename = 'age_distribution_pie_chart.png'
-		plt.savefig(self.filename)
+		self.filename = save_chart(fig, 'age_distribution_pie_chart')
 		return self
 
 

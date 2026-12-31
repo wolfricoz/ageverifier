@@ -44,7 +44,9 @@ async def send_modal(interaction: discord.Interaction, confirmation, title = 'In
     try:
         await interaction.response.send_modal(view)
     except discord.InteractionResponded:
-        await interaction.followup.send(view=view)
+        # A dialog can only be the first answer to a click, so there is nothing to show and nothing was typed.
+        logging.warning(f"Could not show the dialog '{title}': the interaction was already answered")
+        return None
 
     await view.wait()
     return view.reason.value if view.submitted else None

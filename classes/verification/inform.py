@@ -43,7 +43,8 @@ async def inform_servers(bot, current_guild: discord.Guild,  member: discord.Mem
 			continue
 		try:
 			verify_fail_channel = await ConfigData().get_channel(guild, "verification_failure_log")
-
+			if verify_fail_channel is None :
+				continue
 
 			Queue().add(send_message(verify_fail_channel, msg, embed=embed, view=view))
 

@@ -34,7 +34,7 @@ def fake_config(values: dict, toggles: set = frozenset()) :
 	config = MagicMock()
 	config.get_key_or_none.side_effect = lambda guild_id, key : values.get(key.upper())
 	config.get_key.side_effect = lambda guild_id, key, default=None : values.get(key.upper(), default)
-	config.get_toggle.side_effect = lambda guild_id, key, *args : key.upper() in toggles
+	config.get_toggle.side_effect = lambda guild_id, key, *args, default="DISABLED" : key.upper() in toggles or default == "ENABLED"
 	config.get_key_int_or_zero.return_value = 5
 	return config
 

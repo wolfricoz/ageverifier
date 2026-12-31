@@ -192,6 +192,7 @@ class TestGdprDataIsComplete(unittest.TestCase) :
 		interaction = mock.MagicMock()
 		interaction.user.id, interaction.user.mention = self.uid, f"<@{self.uid}>"
 		interaction.user.send = mock.AsyncMock()
+		interaction.response.defer = mock.AsyncMock()
 		cog = mock.MagicMock()
 		cog.bot.get_guild.return_value = None
 		with mock.patch("modules.gdpr.send_response", new=mock.AsyncMock()) :
@@ -210,11 +211,13 @@ class TestGdprDataIsComplete(unittest.TestCase) :
 		interaction = mock.MagicMock()
 		interaction.user.id = uidgenerator().create()
 		interaction.user.send = mock.AsyncMock()
+		interaction.response.defer = mock.AsyncMock()
 		cog = mock.MagicMock()
 		cog.bot.get_guild.return_value = None
-		with mock.patch("modules.gdpr.send_response", new=mock.AsyncMock()) :
+		with mock.patch("modules.gdpr.send_response", new=mock.AsyncMock()) as answer :
 			asyncio.run(gdpr_module.gdpr.data.callback(cog, interaction))
-		self.assertIn("No data found for you.", interaction.user.send.await_args.args[0])
+		self.assertIn("No data found for you.", answer.await_args.args[1])
+		self.assertTrue(answer.await_args.kwargs["ephemeral"])
 
 
 class _Response :

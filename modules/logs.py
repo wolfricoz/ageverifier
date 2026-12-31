@@ -103,7 +103,7 @@ def setup_logging() -> None:
 	file_handler = TimedRotatingFileHandler(
 		LOG_FILE, when="midnight", backupCount=7, encoding="utf-8", delay=True
 	)
-	file_handler.suffix = "%m-%d-%Y"
+	# Leave the suffix alone: Python only deletes old files whose name ends in its own YYYY-MM-DD.
 	file_handler.setFormatter(formatter)
 
 	# Batch file writes: hold records in memory and flush on a timer (below), when
@@ -272,7 +272,7 @@ class Logging(commands.Cog):
 		                         command_name=command_name, arguments="")
 		logger.warning(f"\n{guild_label} {command_name}: {error}")
 		header = f"{guild_label}: {ctx.author}: {command_name}"
-		await self._notify_audit(header, event_id, traceback.format_exc())
+		await self._notify_audit(header, event_id, "".join(traceback.format_exception(error)))
 
 	# ============================================================
 	def cog_load(self):

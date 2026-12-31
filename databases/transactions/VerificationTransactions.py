@@ -124,7 +124,7 @@ class VerificationTransactions(DatabaseTransactions) :
 				if field == 'verifieddob' and value is not None :
 					encrypted_value = Encryption().encrypt(value)
 					setattr(verification, field, encrypted_value)
-				if field == "idmessage" and value is not None :
+				elif field == "idmessage" and value is not None :
 					setattr(verification, field, value)
 					setattr(verification, "idmessagecreated", datetime.now())
 				elif value is not None :
@@ -132,8 +132,8 @@ class VerificationTransactions(DatabaseTransactions) :
 
 			session.merge(verification)
 			self.commit(session)
-			logging.info(f"Updated verification for {uid} with:")
-			logging.info(data)
+			# Field names only: the reason and the date of birth are encrypted in the database.
+			logging.info(f"Updated verification for {uid}: {', '.join(field for field, value in data.items() if value is not None)}")
 
 	def remove_idmessage(self, uid: int) :
 		with self.createsession() as session :

@@ -221,7 +221,7 @@ class Config(commands.GroupCog, name="config",
 					await interaction.followup.send(f"{key.value} was not in database")
 					return
 				Queue().add(
-					ConfigUtils.log_change(interaction.guild, {key : None}, user_name=interaction.user.mention,
+					ConfigUtils.log_change(interaction.guild, {key.value : None}, user_name=interaction.user.mention,
 					                       ))
 				await interaction.followup.send(f"{key.value} has been removed from the database", ephemeral=True)
 			case _ :
@@ -280,13 +280,13 @@ class Config(commands.GroupCog, name="config",
 
 			case "DISABLED" :
 				ConfigTransactions().toggle(interaction.guild.id, key.value, action.value.upper())
-				if key.value == "send_join_message" :
-					return send_response(interaction,
-					                     f"The lobby welcome message has been disabled. Users will no longer receive a welcome message or the verification button in the lobby channel. To allow users to verify, please use /lobby button in the channel.",
-					                     ephemeral=True)
 		Queue().add(
 			ConfigUtils.log_change(interaction.guild, {key.value : action.value.upper()}, user_name=interaction.user.mention,
 			                       ))
+		if key.value.upper() == "SEND_JOIN_MESSAGE" and action.value.upper() == "DISABLED" :
+			return await send_response(interaction,
+			                           f"The lobby welcome message has been disabled. Users will no longer receive a welcome message or the verification button in the lobby channel. To allow users to verify, please use /lobby button in the channel.",
+			                           ephemeral=True)
 		return await send_response(interaction, f"{key.value} has been set to {action.value}", ephemeral=True)
 
 	@app_commands.command(description="Customize the buttons that appear on the verification approval message.")

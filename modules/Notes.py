@@ -12,6 +12,8 @@ from resources.data.config_variables import MAX_NOTE_LENGTH
 
 # Discord's limit on fields in one embed.
 MAX_LISTED_NOTES = 25
+# Discord refuses an embed over 6000 characters in total; this leaves room for the footer.
+MAX_EMBED_LENGTH = 5900
 
 
 @app_commands.guild_only()
@@ -56,13 +58,16 @@ class Notes(commands.GroupCog, name="notes", description="Commands for keeping s
 			return
 		notes = MemberNoteTransactions().get_for_member(interaction.guild.id, user.id, limit=MAX_LISTED_NOTES)
 		embed = discord.Embed(title=f"Staff notes on {user.name}", description=f"{user.mention} ({user.id})")
+		listed = 0
 		for note in notes :
 			when = discord.utils.format_dt(note.created_at, style="R") if note.created_at else "unknown date"
-			embed.add_field(name=f"#{note.id}",
-			                value=f"{note.text}\n-# by <@{note.author}>, {when}"[:EMBED_FIELD_LIMIT],
-			                inline=False)
-		if total > len(notes) :
-			embed.set_footer(text=f"+{total - len(notes)} older notes not shown")
+			name, value = f"#{note.id}", f"{note.text}\n-# by <@{note.author}>, {when}"[:EMBED_FIELD_LIMIT]
+			if len(embed) + len(name) + len(value) > MAX_EMBED_LENGTH :
+				break
+			embed.add_field(name=name, value=value, inline=False)
+			listed += 1
+		if total > listed :
+			embed.set_footer(text=f"+{total - listed} older notes not shown")
 		await send_response(interaction, " ", embed=embed, ephemeral=True)
 
 	@app_commands.command(name="remove", description="Removes a staff note.")

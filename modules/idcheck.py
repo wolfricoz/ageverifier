@@ -146,7 +146,8 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 		# flagged entry counts as already on the list.
 		existing = VerificationTransactions().get_id_info(user.id)
 		if existing is not None and existing.idcheck :
-			if await Confirm().send_confirm(interaction, f"{user.name} is on the ID list already with reason: `{existing.reason}`, do you want to update it?") is False:
+			if await Confirm().send_confirm(interaction, f"{user.name} is on the ID list already with reason: `{existing.reason}`, do you want to update it?") is not True:
+				# None: nobody answered the prompt.
 				return
 			VerificationTransactions().update_check(user.id, reason, True, server=interaction.guild.name)
 			await send_response(interaction, f"{user.mention}'s ID check entry has been updated with reason: {reason} and idcheck: {True}", ephemeral=True)

@@ -51,12 +51,6 @@ class SurveyModal(discord.ui.Modal) :
 			placeholder='Type your feedback here!',
 			max_length=1000
 		)
-		self.contact = discord.ui.TextInput(
-			label='May we contact you for further feedback? (yes/no)',
-			style=discord.TextStyle.short,
-			placeholder='Type yes or no',
-			max_length=3
-		)
 
 		# Add all inputs to the modal
 		self.add_item(self.rating)
@@ -64,7 +58,6 @@ class SurveyModal(discord.ui.Modal) :
 		self.add_item(self.like)
 		self.add_item(self.dislike)
 		self.add_item(self.feedback)
-		# self.add_item(self.contact)
 
 
 
@@ -75,16 +68,16 @@ class SurveyModal(discord.ui.Modal) :
 				return await self.send_message(interaction, "Could not find the mod channel to send the survey results to.")
 			embed = discord.Embed(title=f"Survey from {interaction.user.name}", description=f"This survey is to help your server improve; please remain cordial with the user.", color=discord.Color.green())
 			embed.add_field(name="Rating (1-10)", value=self.rating.value, inline=False)
-			embed.add_field(name="leave reason", value=self.leave.value, inline=False)
+			embed.add_field(name="leave reason", value=self.leave.value or "Not given", inline=False)
 			embed.add_field(name="Likes", value=self.like.value, inline=False)
 			embed.add_field(name="Dislikes", value=self.dislike.value, inline=False)
 			embed.add_field(name="Feedback", value=self.feedback.value, inline=False)
-			embed.add_field(name="Contact Permission", value=self.contact.value, inline=False)
 			embed.set_footer(text=f"User ID: {interaction.user.id} | Guild ID: {self.guild.id}")
 			await send_message(modchannel, embed=embed)
 			await self.send_message(interaction, self.confirmation)
-		except discord.errors.HTTPException :
-			pass
+		except discord.errors.HTTPException as e :
+			logging.warning(f"Could not post a survey in {self.guild.id}: {e}")
+			await self.send_message(interaction, "Your answers could not be delivered to the server, please try again later.")
 
 
 	async def on_error(self, interaction: discord.Interaction, error: Exception) -> None :
