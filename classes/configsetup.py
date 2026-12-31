@@ -252,7 +252,7 @@ class ConfigSetup :
 				match channelkey :
 					case 'invite_log' :
 						print("setting up invite info")
-						channel = await self.create_channel(guild, category, "invite-info",
+						channel = await self.create_staff_channel(guild, category, "invite-info",
 						                                    "This channel shows you additional join "
 						                                    "information about the user.")
 
@@ -283,21 +283,21 @@ class ConfigSetup :
 					case "age_log" :
 						# This is the channel where the lobby logs will be posted.
 						# This channel has to be hidden from the users; failure to do so will result in the bot leaving.
-						channel = await self.create_channel(guild, category, "lobby-log",
+						channel = await self.create_staff_channel(guild, category, "lobby-log",
 						                                    "This is where the ages of the users are logged, this channel should never be public.")
 					# await self.add_roles_to_channel(channel, roles)
 
 					case "approval_channel" :
 						# This is where the verification approval happens.
 						# This channel should be hidden from the users.
-						channel = await self.create_channel(guild, category, "lobby-moderation",
+						channel = await self.create_staff_channel(guild, category, "lobby-moderation",
 						                                    "This channel is where you approve your users and receive AgeVerifier-related information. This channel should never be public.")
 					# await self.add_roles_to_channel(channel, roles)
 
 					case "verification_failure_log" :
 						# This is where failed verification logs will be posted.
 						# This channel should be hidden from the users.
-						channel = await self.create_channel(guild, category, "id-check",
+						channel = await self.create_staff_channel(guild, category, "id-check",
 						                                    "This channel is where age discrepancies are flagged for ID verification. This channel should never be public.")
 					# await self.add_roles_to_channel(channel, roles)
 					case _ :
@@ -396,10 +396,27 @@ class ConfigSetup :
 			self.changes[messagekey] = default
 			ConfigTransactions().config_unique_add(guild.id, messagekey, default, overwrite=True)
 
-	async def create_channel(self, guild, category, name, description=None) :
+	async def create_staff_channel(self, guild, category, name, description=None) :
+		"""A channel @everyone can't see, also when the category or an existing channel of that name is public.
+
+		Hidden before it is used: these channels receive ages, dates of birth and ID checks."""
+		hidden = {
+			guild.default_role : discord.PermissionOverwrite(view_channel=False),
+			guild.me           : discord.PermissionOverwrite(view_channel=True, send_messages=True),
+		}
+		existing = get(guild.text_channels, name=name)
+		if existing and existing.permissions_for(guild.default_role).view_channel :
+			# The bot's own access first, or hiding the channel would lock it out.
+			await existing.set_permissions(guild.me, view_channel=True, send_messages=True)
+			await existing.set_permissions(guild.default_role, view_channel=False)
+		return await self.create_channel(guild, category, name, description, overwrites=hidden)
+
+	async def create_channel(self, guild, category, name, description=None, overwrites=None) :
 		channel = get(guild.text_channels, name=name)
 		if not channel :
-			channel = await category.create_text_channel(name=name)
+			# Without overwrites a new channel copies the category's permissions.
+			options = {"overwrites" : overwrites} if overwrites else {}
+			channel = await category.create_text_channel(name=name, **options)
 		try :
 			await channel.edit(topic=description)
 		except discord.Forbidden :

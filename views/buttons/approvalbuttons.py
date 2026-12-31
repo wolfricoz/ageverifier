@@ -4,7 +4,7 @@ import logging
 import uuid
 
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.alts import format_alts
 from classes.banwatch import BanWatch
@@ -13,6 +13,7 @@ from classes.encryption import Encryption
 from classes.idcheck import IdCheck
 from classes.lobbyprocess import LobbyProcess
 from classes.membernotes import format_notes
+from classes.responses import send_response
 from classes.verification.idlistnotice import notify_added_to_id_list
 from classes.whitelist import check_whitelist
 from databases.enums.joinhistorystatus import JoinHistoryStatus
@@ -24,6 +25,7 @@ from databases.transactions.DenialReasonTransactions import DenialReasonTransact
 from databases.transactions.HistoryTransactions import JoinHistoryTransactions
 from databases.transactions.LoggedMessageTransactions import LoggedMessageTransactions
 from databases.transactions.MemberNoteTransactions import MemberNoteTransactions
+from databases.transactions.UserTransactions import UserTransactions
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from resources.data.config_variables import APPROVAL_NOTES_SHOWN
 from views.modals.inputmodal import send_modal
@@ -228,6 +230,9 @@ class ApprovalButtons(discord.ui.View) :
 			return
 		reason = await send_modal(interaction, confirmation="The user has been flagged",
 		                          title="Why should the user be ID Checked?", max_length=1500)
+		if reason is None :
+			# Closed without a reason: nobody is flagged. "reactivate buttons" brings the card back.
+			return
 		await send_response(interaction, 'User flagged for manual ID.', ephemeral=True)
 		flag_reason = f"manually flagged by {interaction.user.name} with reason: {reason}"
 		if VerificationTransactions().set_idcheck_to_true(user.id, flag_reason, server=interaction.guild.name) :
@@ -283,6 +288,15 @@ Once you've made these changes you may resubmit your age and date of birth. Than
 			                    'The bot has restarted and the data of this button is missing. Please add the user manually.',
 			                    ephemeral=True)
 			return
+		if not dob :
+			await send_response(interaction, "This card has no date of birth, so nothing was stored.", ephemeral=True)
+			return
+		try :
+			UserTransactions().refuse_if_pending_removal(user.id)
+		except PendingRemoval as e :
+			await send_response(interaction, e.staff_message(user.mention), ephemeral=True)
+			return
+		UserTransactions().update_user_dob(user.id, dob, interaction.guild.name, guild_id=interaction.guild.id)
 		await LobbyProcess.age_log(user.id, dob, interaction)
 		await interaction.message.add_reaction("✅")
 		await send_response(interaction, 'User added to database and this message will be deleted in 3 minutes.',

@@ -2,9 +2,10 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from discord.ext.commands import GroupCog
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.access import AccessControl
+from classes.responses import send_response
 from views.buttons.reverifybutton import ReVerifyButton
 
 
@@ -24,6 +25,7 @@ class Reverify(GroupCog, name="reverify", description="Commands for setting up a
 		self.bot = bot
 
 	@app_commands.command(name="create")
+	@app_commands.checks.has_permissions(manage_guild=True)
 	@AccessControl().check_premium()
 	async def create(self, interaction: discord.Interaction, channel: discord.TextChannel, desc_text: str = " ") :
 		"""

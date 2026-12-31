@@ -13,6 +13,7 @@ from classes.configsetup import ConfigSetup
 from classes.lobby import Clean
 
 GUILD_ID = 321
+LOBBY_ROLE = 40
 
 
 def forbidden() :
@@ -59,12 +60,13 @@ class TestAutoKick(unittest.TestCase) :
 
 
 class TestCleanLobby(unittest.TestCase) :
-	def clean(self, channel_missing=(), guild_missing=(), joined_days_ago=30, in_server=True) :
+	def clean(self, channel_missing=(), guild_missing=(), joined_days_ago=30, in_server=True, roles=(LOBBY_ROLE,), config_values=None, custom_days=None) :
 		bot = MagicMock()
 		bot.user = MagicMock(spec=discord.Member, bot=True)
 		waiting = MagicMock(spec=discord.Member, global_name="waiting", id=1)
 		waiting.guild_permissions.manage_messages = False
 		waiting.joined_at = None if joined_days_ago is None else datetime.now(tz=UTC) - timedelta(days=joined_days_ago)
+		waiting.roles = [MagicMock(id=role) for role in roles]
 		message = MagicMock(author=bot.user, mentions=[waiting])
 
 		async def history(**kwargs) :
@@ -76,6 +78,8 @@ class TestCleanLobby(unittest.TestCase) :
 		guild.get_member.return_value = waiting if in_server else None
 		config = MagicMock()
 		config.get_key_int_or_zero.return_value = 7
+		values = {"server_join_role" : [LOBBY_ROLE]} if config_values is None else config_values
+		config.get_key_or_none.side_effect = lambda guild_id, key : values.get(key)
 		queue = MagicMock()
 		notify, report = AsyncMock(), AsyncMock()
 
@@ -90,7 +94,7 @@ class TestCleanLobby(unittest.TestCase) :
 				patch.object(Clean, "check_missing_guild_permissions", return_value=list(guild_missing)), \
 				patch.object(Clean, "send_to_channel", report), \
 				patch.object(Clean.PermissionNotice, "notify", notify) :
-			asyncio.run(Clean.clean_lobby(bot, guild))
+			asyncio.run(Clean.clean_lobby(bot, guild, custom_days))
 		return waiting, queue, notify, report
 
 	def test_kicks_and_cleans_with_every_permission(self) :
@@ -136,6 +140,30 @@ class TestCleanLobby(unittest.TestCase) :
 
 		waiting.kick.assert_not_called()
 		waiting.send.assert_not_called()
+
+	def test_keeps_a_verified_member_with_an_old_welcome_message(self) :
+		waiting, queue, notify, report = self.clean(roles=[])
+
+		waiting.kick.assert_not_called()
+		waiting.send.assert_not_called()
+		self.assertEqual(report.await_args.args[1], [])
+
+	def test_without_lobby_roles_the_verified_role_decides(self) :
+		values = {"verification_add_role" : {50 : {"MIN" : 18, "MAX" : 200}}}
+		waiting, *_ = self.clean(roles=[50], config_values=values)
+		waiting.kick.assert_not_called()
+
+	def test_without_any_roles_the_verification_record_decides(self) :
+		for verified in (True, False) :
+			with self.subTest(verified=verified), patch.object(Clean, "AgeVerificationTransactions") as records :
+				records.return_value.verified_in.return_value = verified
+				waiting, *_ = self.clean(roles=[], config_values={})
+				self.assertEqual(waiting.kick.called, not verified)
+
+	def test_negative_days_do_nothing(self) :
+		waiting, queue, notify, report = self.clean(joined_days_ago=0, custom_days=-1)
+		waiting.kick.assert_not_called()
+		queue.add.assert_not_called()
 
 	def test_does_not_dm_someone_who_already_left(self) :
 		waiting, queue, notify, report = self.clean(in_server=False)

@@ -2,8 +2,9 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
+from classes.responses import send_response
 from databases.transactions.ConfigData import ConfigData
 
 

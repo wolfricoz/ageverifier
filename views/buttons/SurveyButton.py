@@ -1,6 +1,6 @@
 import discord
-from discord_py_utilities.messages import send_response
 
+from classes.responses import send_response
 from views.modals.SurveyModal import SurveyModal
 
 

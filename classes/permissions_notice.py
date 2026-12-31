@@ -9,9 +9,9 @@ import logging
 import time
 
 import discord
-from discord_py_utilities.messages import send_response
 from discord_py_utilities.permissions import check_missing_channel_permissions, find_first_accessible_text_channel
 
+from classes.responses import send_response
 from databases.transactions.ConfigData import ConfigData
 
 # The channel permissions the bot needs to operate in a log / verification channel.

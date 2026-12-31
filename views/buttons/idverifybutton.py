@@ -1,9 +1,10 @@
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.access import AccessControl
 from classes.idcheck import IdCheck as IdCheckClass
 from classes.premium import premium_only
+from classes.responses import send_response
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from views.modals.idverify import IdVerifyModal
 

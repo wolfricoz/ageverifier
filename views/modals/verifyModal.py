@@ -1,9 +1,9 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_response
 
 from classes.idcheck import IdCheck
+from classes.responses import send_response
 from classes.verification.process import VerificationProcess
 
 

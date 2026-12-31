@@ -208,6 +208,8 @@ async def verify_age(request: Request, guild_id: int, user_id: int, id_file: Ann
 	"""
 
 	# Verify the request
+	await Auth(request).verify()
+
 	if not id_file.filename.endswith(".jpg"):
 		return JSONResponse(
 			status_code=422,

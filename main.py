@@ -215,7 +215,8 @@ async def on_guild_join(guild) :
 	                        f"\nOwner: `{guild.owner}({guild.owner_id})`"
 	                        f"\nMember count: {guild.member_count}")
 	if await blacklist_check(guild, bot) :
-		await guild.owner.send("This server is blacklisted. If this is a mistake then please contact the developer.")
+		if guild.owner is not None :
+			await guild.owner.send("This server is blacklisted. If this is a mistake then please contact the developer.")
 		return
 
 	# check_guild_invites() can hit a None channel and raise on channel.permissions_for(),
@@ -249,7 +250,6 @@ async def on_guild_join(guild) :
 	if not channel:
 		channel = guild.owner
 	await Onboarding().join_message(channel)
-	ServerTransactions().add(guild.id, active=True)
 	dbserver = ServerTransactions().get(guild.id)
 	Queue().add(DashServers().update_servers([dbserver]), 0)
 

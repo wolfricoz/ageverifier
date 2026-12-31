@@ -4,9 +4,9 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands
-from discord_py_utilities.messages import send_response
 
 from classes.membernotes import EMBED_FIELD_LIMIT
+from classes.responses import send_response
 from databases.transactions.MemberNoteTransactions import MemberNoteTransactions
 from resources.data.config_variables import MAX_NOTE_LENGTH
 

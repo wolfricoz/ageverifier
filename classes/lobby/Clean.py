@@ -9,10 +9,30 @@ from discord_py_utilities.permissions import check_missing_channel_permissions, 
 from classes.permissions_notice import PermissionNotice
 from classes.support.queue import Queue
 from classes.text import plural
+from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.ServerTransactions import ServerTransactions
 
 DEBUG = os.getenv("DEBUG")
+
+
+def waiting_in_lobby(member: discord.Member) -> bool :
+	"""Whether the member still has to verify, so a cleanup may kick them.
+
+	Verification takes the lobby roles away, so holding one means they are waiting. A server without lobby roles is
+	judged by the roles verification gives and by whether AgeVerifier verified the member there.
+	"""
+	held = {role.id for role in member.roles}
+	config = ConfigData()
+	lobby_roles = (config.get_key_or_none(member.guild.id, "server_join_role") or []) + (
+			config.get_key_or_none(member.guild.id, "verification_remove_role") or [])
+	if lobby_roles :
+		return any(int(role) in held for role in lobby_roles)
+	verified_roles = config.get_key_or_none(member.guild.id, "verification_add_role") or {}
+	if any(int(role) in held for role in verified_roles) :
+		return False
+	return not AgeVerificationTransactions().verified_in(member.id, member.guild.id)
+
 
 async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = True, kick = True) :
 	"""Cleans the lobby and posts a report. Returns the channel the report went to, or None when there was none."""
@@ -36,8 +56,9 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 	if not lobby_channel :
 		logging.warning(f"[clean-up] No lobby channel found for {guild.name}")
 		return
-	if days == 0 :
-		logging.info(f"[clean-up] Days are set to 0, skipping {guild.name}")
+	# A negative number would put the cutoff in the future and match everyone.
+	if days < 1 :
+		logging.info(f"[clean-up] Days are set to {days}, skipping {guild.name}")
 		return
 	removal_date = datetime.now(tz=UTC) - timedelta(days=days)
 
@@ -76,7 +97,9 @@ async def clean_lobby(bot, guild: discord.Guild, custom_days = None, clean = Tru
 			# An old message only means the member waited that long if they joined before it. Someone who left
 			# and rejoined still has the old welcome message from their first join, and was kicked on it.
 			# joined_at can be None (Discord doesn't always send it); without it we can't tell, so don't kick.
-			waited_too_long = member is not None and member.joined_at is not None and member.joined_at <= removal_date
+			# Verified members keep their old welcome message too when it wasn't cleaned up, so check they still wait.
+			waited_too_long = (member is not None and member.joined_at is not None and member.joined_at <= removal_date
+			                   and waiting_in_lobby(member))
 			if waited_too_long :
 				display_name = member.global_name or member.name
 				if display_name and display_name not in kicked_users:

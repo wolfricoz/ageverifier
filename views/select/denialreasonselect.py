@@ -3,8 +3,8 @@ import logging
 from typing import Awaitable, Callable
 
 import discord
-from discord_py_utilities.messages import send_response
 
+from classes.responses import send_response
 from databases.current import DenialReasons
 from resources.data.config_variables import MAX_DENIAL_LABEL_LENGTH, MAX_DENIAL_MESSAGE_LENGTH, MAX_DENIAL_REASONS
 

@@ -10,10 +10,10 @@ import os
 import discord
 from discord import app_commands
 from discord.ext import commands
-from discord_py_utilities.messages import send_response
 
 from classes.gdpr import pending_removal_date
 from classes.gdpr_export import build_export, build_summary
+from classes.responses import send_response
 from databases.transactions.UserTransactions import UserTransactions
 from views.buttons.gdprremoval import GDPRRemoval
 

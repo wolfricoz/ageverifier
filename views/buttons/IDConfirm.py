@@ -1,10 +1,10 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_response
 
 from classes.idcheck import IdCheck
 from classes.idverify import verify
+from classes.responses import send_response
 from classes.support.queue import Queue
 from databases.exceptions.KeyNotFound import KeyNotFound
 from databases.transactions.VerificationTransactions import VerificationTransactions

@@ -2,9 +2,10 @@ import logging
 import traceback
 
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.lobbytimers import LobbyTimers
+from classes.responses import send_response
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
 from databases.transactions.ConfigData import ConfigData
 from resources.data.IDVerificationMessage import create_message

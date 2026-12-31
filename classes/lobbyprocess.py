@@ -101,6 +101,16 @@ class LobbyProcess :
 
 
 	@staticmethod
+	async def channel_viewers(channel) -> list[discord.Member] :
+		"""The members who can read the channel. A thread's own list has ThreadMembers, which don't say who is a bot."""
+		if not isinstance(channel, discord.Thread) :
+			return channel.members
+		if channel.parent is not None and not channel.is_private() :
+			return channel.parent.members
+		members = [channel.guild.get_member(member.id) for member in await channel.fetch_members()]
+		return [member for member in members if member is not None]
+
+	@staticmethod
 	async def log(user, guild, age, dob, staff, exists, id_verify = "", reverify=False) :
 		# Empty variables, these may be filled based on the type of verification
 
@@ -121,7 +131,7 @@ class LobbyProcess :
 			logging.warning(f"{guild.name} ({guild.id}) has no usable age_log channel, verification of {user.id} was not logged")
 			return
 
-		viewers = [member for member in channel.members if member.bot is False]
+		viewers = [member for member in await LobbyProcess.channel_viewers(channel) if member.bot is False]
 		if len(viewers) > 20:
 			await send_message(channel, f"[SECURITY NOTICE] More than 20 non-bot users have access to the lobby log channel. AgeVerifier will not log verifications here to protect user privacy. Please reduce the number of users with access to under 20 to re-enable logging.")
 			return

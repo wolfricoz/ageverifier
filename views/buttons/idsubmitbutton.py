@@ -1,8 +1,9 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import await_message, send_message, send_response
+from discord_py_utilities.messages import await_message, send_message
 
+from classes.responses import send_response
 from classes.verification.setup_check import describe_setting
 from databases.transactions.ConfigData import ConfigData
 from databases.transactions.VerificationTransactions import VerificationTransactions
@@ -59,7 +60,7 @@ class IdSubmitButton(discord.ui.View) :
 		if len(message.attachments) > 1:
 			return await send_response(interaction, "Too many attachments attached to this message, please send only 1 image.")
 
-		channel_key = "approval_channel" if self.user_initiated else "verification_failure_log"
+		channel_key = "approval_channel" if self.requested_by_member(interaction.message) else "verification_failure_log"
 		mod_channel: discord.TextChannel = guild.get_channel_or_thread(
 			ConfigData().get_key_int_or_zero(guild.id, channel_key))
 		if mod_channel is None:
@@ -149,6 +150,13 @@ class IdSubmitButton(discord.ui.View) :
 			await interaction.message.edit(view=view)
 		except Exception:
 			pass
+
+	def requested_by_member(self, message: discord.Message) -> bool :
+		"""Whether the member asked for ID verification themselves, rather than staff requesting it.
+
+		After a restart one view serves every request and user_initiated is lost, so read it from the message: only
+		requests from staff carry the "ID Check" field with their reason (IdCheck.send_id_check)."""
+		return self.user_initiated or not any(field.name == "ID Check" for field in message.embeds[0].fields)
 
 	async def load_data(self, interaction: discord.Interaction) -> tuple[discord.Guild | None, bool]:
 		"""The server the ID is for (None when it can't be found) and whether this is a reverification.

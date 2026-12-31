@@ -5,9 +5,9 @@ import time
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-from discord_py_utilities.messages import send_response
 
 from classes.devguild import dev_guild_only
+from classes.responses import send_response
 from classes.support.queue import Queue
 
 STUCK_AFTER = 300

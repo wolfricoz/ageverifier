@@ -6,13 +6,13 @@ from datetime import datetime, timedelta
 import discord
 from discord import app_commands
 from discord.ext import commands
-from discord_py_utilities.messages import send_response
 
 import classes.permissions as permissions
 from classes.AgeCalculations import AgeCalculations
 from classes.encryption import Encryption
 from classes.kernel.LocalCacheStorage import LocalCacheStorage
 from classes.lobbyprocess import LobbyProcess
+from classes.responses import send_response
 from classes.whitelist import whitelist
 from databases.current import Users
 from databases.exceptions.PendingRemoval import PendingRemoval
@@ -133,17 +133,17 @@ class Database(commands.GroupCog, name="database", description="Commands for int
         """
 		await send_response(interaction, f"⌛ adding {user.mention} to the database", ephemeral=True)
 		if await whitelist(interaction) :
-			return send_response(interaction, f"Server not whitelisted", ephemeral=True)
+			return None
 
 		dob = await AgeCalculations.validatedob(dob, interaction)
 		if dob is False :
-			return send_response(interaction, "Invalid date of birth format. Please use mm/dd/yyyy.")
+			return None
 		try :
 			UserTransactions().refuse_if_pending_removal(user.id)
 		except PendingRemoval as e :
 			return await send_response(interaction, e.staff_message(user.mention), ephemeral=True)
 		UserTransactions().add_user_full(str(user.id), dob, interaction.guild.name, guild_id=interaction.guild.id)
-		await send_response(interaction, f"{user.name}({user.id}) added to the database with dob: {dob}")
+		await send_response(interaction, f"{user.name}({user.id}) added to the database with dob: {dob}", ephemeral=True)
 		await LobbyProcess.age_log(user.id, dob, interaction)
 
 	@app_commands.command(description="Updates the date of birth for a user who is already in the database.")
@@ -164,14 +164,14 @@ class Database(commands.GroupCog, name="database", description="Commands for int
 		await send_response(interaction, f"⌛ updating {user.mention}'s entry", ephemeral=True)
 
 		if UserTransactions().get_user(user.id) is None :
-			return await send_response(interaction, "User not found.")
+			return await send_response(interaction, "User not found.", ephemeral=True)
 		if await whitelist(interaction) :
 			return
 		dob = await AgeCalculations.validatedob(dob, interaction)
 		if dob is False :
 			return None
 		UserTransactions().update_user_dob(user.id, dob, interaction.guild.name, guild_id=interaction.guild.id)
-		await send_response(interaction, f"Updated ({user.name}){user.id}'s dob to {dob}")
+		await send_response(interaction, f"Updated ({user.name}){user.id}'s dob to {dob}", ephemeral=True)
 		await LobbyProcess.age_log(user.id, dob, interaction, "updated")
 
 	@app_commands.command(description="Deletes a user's entry from the database.")

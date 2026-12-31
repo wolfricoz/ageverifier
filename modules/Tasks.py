@@ -8,8 +8,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 from discord_py_utilities.invites import check_guild_invites
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
+from classes.responses import send_response
 from classes import topgg
 from classes.AgeCalculations import AgeCalculations
 from classes.access import AccessControl
@@ -230,7 +231,11 @@ class Tasks(commands.Cog) :
 		total = len(self.bot.guilds)
 
 		for guild in self.bot.guilds :
-			await blacklist_check(guild, self.bot)
+			try :
+				await blacklist_check(guild, self.bot)
+			except Exception as e :
+				# One server must not end the hourly sync for all the others.
+				logging.error(f"Blacklist check failed for {guild.id}: {e}", exc_info=True)
 			await asyncio.sleep(0)
 			if count % 10 == 0 :
 				logging.info(f"updating active servers: processed {count}/{total} guilds so far.")
@@ -302,6 +307,9 @@ class Tasks(commands.Cog) :
 			return
 		for guild in self.bot.guilds :
 			await asyncio.sleep(0.001)
+			if ConfigData().get_key_or_none(guild.id, "auto_update_age_roles") != "ENABLED" :
+				logging.info(f"Skipping {guild.name} age role update.")
+				continue
 			rem_roles = (ConfigData().get_key_or_none(guild.id, "verification_remove_role") or []) + (
 					ConfigData().get_key_or_none(guild.id, "server_join_role") or [])
 			mod_lobby = guild.get_channel_or_thread(ConfigData().get_key_int_or_zero(guild.id, "approval_channel"))
@@ -312,10 +320,8 @@ class Tasks(commands.Cog) :
 				Queue().add(send_message(mod_lobby,
 				                         f"Your server does not have any removal roles or on join roles setup, because of this automatic age role updates are disabled to prevent users in the lobby from getting age roles."),
 				            priority=0)
-				return
-			if ConfigData().get_key_or_none(guild.id, "auto_update_age_roles") != "ENABLED" :
-				logging.info(f"Skipping {guild.name} age role update.")
 				continue
+			lobby_roles = {int(role) for role in rem_roles}
 			for member in guild.members :
 				try :
 					member_data = UserTransactions().get_user(member.id)
@@ -326,12 +332,9 @@ class Tasks(commands.Cog) :
 						date_of_birth = date_of_birth.replace("-", "/")
 						UserTransactions().update_user_dob(member.id, date_of_birth, guild.name)
 					age = AgeCalculations.dob_to_age(date_of_birth)
-					user_roles = [role.id for role in member.roles]
-
-					for rem_role in rem_roles :
-						if rem_role in user_roles :
-							logging.info(f"User {member.name} still in the lobby")
-							continue
+					if any(role.id in lobby_roles for role in member.roles) :
+						logging.info(f"User {member.name} still in the lobby")
+						continue
 					Queue().add(change_age_roles(guild, member, age, remove=True), priority=0)
 				except Exception as e :
 					logging.error(f"Error calculating age for {member.name}: {e}", exc_info=True)

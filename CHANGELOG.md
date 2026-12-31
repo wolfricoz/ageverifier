@@ -40,6 +40,21 @@
 - **Internal:** a weekly developer stats report posts on Sundays (`/dev stats_report` posts it on demand), and the RMRbot approvals and advertisements tables moved into this repo's migrations.
 
 ### Fixed
+- **ID submissions to the API need the key.** `POST /age/idverify/{guild_id}/{user_id}` was the only age route that did not check the API key and IP list, so anyone who could reach the API could submit an ID for any member. The dashboard already sends the key.
+- **Closing a reason dialog still carried out the action.** Closing *Flag for ID Check*, *Decline ID*, `/idcheck send` or `/dev announce` without a reason flagged the member, deleted their ID or sent the message after 10 minutes. Nothing happens now.
+- **Lobby cleanup could kick verified members.** Members are only kicked while they still wait to verify: they hold a lobby role or, in servers without lobby roles, have no verified role and no verification there. `/lobby lobby_purge` refuses less than 1 day; a negative number matched everyone.
+- **Members under 18 were not put on the ID list** when they verified inside Discord, although staff were told so. They could retry with another date of birth.
+- **`/reverify create` needs Manage Server,** as documented. Any member of a premium server could use it.
+- **Automatic age role updates.** One server without removal roles stopped the update for every server after it, members in the lobby got age roles, outgrown roles were never removed, and a deleted role kept the other roles from being given.
+- **Private replies could be posted in the channel.** A second reply to the same command went to the channel, visible to everyone. It is now a private followup (`classes/responses.py`), and the replies of `/database create`, `/database update` and `/idcheck create` and `update` are private.
+- **"User Left (stores DOB)" stores the date of birth.** It only wrote a log line. It stores nothing for a member with a pending data removal.
+- **Declined IDs:** the member now gets the reason staff typed.
+- **Join requirements.** *Require Active Presence* failed everyone and the web-only filter never triggered, because the member was read without their online status. *Mutual Guilds* counted the server they just joined, so it never failed.
+- **ID verified members skip the form, not the minimum age.** They could enter a server with a higher minimum age than theirs.
+- **Data removal notices** reach every server, also when the bot can't post in one of them.
+- **Auto setup hides the staff channels.** In a public "Lobby" category, or with an existing public channel of the same name, the logs were visible to everyone.
+- **Whitelist.** `/dev whitelist_remove` did nothing, and `/whitelist apply` failed for every server that met the requirements.
+- **Smaller fixes.** New servers kept a blank name and 0 members until the hourly sync, a thread as lobby log broke the verification log, a server whose owner wasn't loaded stopped the hourly sync, and after a restart IDs that members submit themselves went to the failed verification log.
 - **A button press could act on the wrong member.** After a restart, one set of approval buttons handles every approval card in every server, and it kept the member, date of birth and age in a place all presses shared. When staff pressed a button while another press was still busy, for example while a reason was being typed, the first press could approve, flag, warn or log the other member, even one from another server. Each press now keeps its own member. The ID review, ID submission, ID check and cross-server approval buttons had the same fault and are fixed too: an ID could be shown for, declined for or sent to the wrong member or server.
 - **Buttons turned grey on other cards.** Pressing a button on one approval card, cross-server notice, ID request or survey could show the buttons as disabled on another one, or enable them again. Each card now has its own button states.
 - **Approval buttons carried on without the member's data.** *Flag for ID Check*, *NSFW Profile Warning* and *User Left* now stop after telling staff the data is missing, also when the stored data was already cleaned up. *Confirm Date of Birth* stops when the member can't be found.

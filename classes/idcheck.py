@@ -4,11 +4,12 @@ from abc import ABC, abstractmethod
 
 import discord
 from discord_py_utilities.exceptions import NoPermissionException
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_guild_permissions
 
 from classes.gdpr import pending_removal_date
 from classes.permissions_notice import PermissionNotice
+from classes.responses import send_response
 from classes.verification.idlistnotice import notify_added_to_id_list
 from classes.verification.inform import notify_agecheck
 from databases.current import IdVerification
@@ -87,6 +88,11 @@ class IdCheck(ABC) :
 			                    message.get("user-message",
 			                                "There was an issue with the age and date of birth you provided. Please try again."),
 			                    ephemeral=True)
+			if id_check :
+				# Only "underage" gets here with id_check on; the other cases may simply retry. Before the staff
+				# message, so a missing channel can't leave the member off the list.
+				JoinHistoryTransactions().update(interaction.user.id, interaction.guild.id, JoinHistoryStatus.IDCHECK)
+				await IdCheck.add_check(interaction.user, interaction.guild, message["channel-message"])
 			lobbymod = interaction.guild.get_channel_or_thread(
 				ConfigData().get_key_int_or_zero(interaction.guild.id, "approval_channel"))
 			debug_message = await lobbymod.send(f"Lobby Debug] Age: {age} dob {dob} userid: {interaction.user.mention}\n" + message.get('channel-message', "Message not found."))
@@ -221,6 +227,18 @@ class IdCheck(ABC) :
 			await IdCheck.add_check(user, guild, message.get("channel-message", f"No message set for {message}"))
 
 		await IdCheck.auto_kick(user, m_key, guild, channel, message.get('channel-message', "Message not found."))
+
+	@staticmethod
+	async def stop_below_minimum_age(interaction: discord.Interaction, dob: str, age: int) -> bool :
+		"""Stops an ID verified member who is younger than this server's minimum age. True when they were stopped."""
+		minimum_age = AgeRoleTransactions().get_minimum_age(interaction.guild.id)
+		if not minimum_age or age >= minimum_age :
+			return False
+		channel = interaction.guild.get_channel_or_thread(
+			ConfigData().get_key_int_or_zero(interaction.guild.id, "verification_failure_log"))
+		await IdCheck.send_check(interaction, channel, "below_minimum_age", age, dob, years=age,
+		                         server=interaction.guild.name)
+		return True
 
 	@staticmethod
 	@abstractmethod

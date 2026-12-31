@@ -7,7 +7,6 @@ import discord
 from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext import commands
-from discord_py_utilities.messages import send_response
 from discord_py_utilities.permissions import check_missing_channel_permissions, check_missing_guild_permissions
 
 import classes.permissions as permissions
@@ -18,6 +17,7 @@ from classes.lobby.Clean import clean_lobby
 from classes.lobbyprocess import LobbyProcess
 from classes.permissions_notice import PermissionNotice
 from classes.premium import show_hint
+from classes.responses import send_response
 from classes.text import plural
 from classes.whitelist import check_whitelist
 from databases.exceptions.PendingRemoval import PendingRemoval
@@ -298,6 +298,9 @@ class Lobby(commands.GroupCog, description="Commands for managing the new member
 			case _ :
 				# It's always defaulting to dry unless something else is chosen, this way we don't accidentally kick.
 				pass
+		if days < 1 :
+			await send_response(interaction, "Days must be at least 1.", ephemeral=True)
+			return
 		if days > 30 :
 			days = 30
 			await interaction.channel.send("Max days is 30, setting to 30")

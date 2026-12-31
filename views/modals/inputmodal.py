@@ -2,7 +2,7 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_response
+from classes.responses import send_response
 
 
 class InputModal(discord.ui.Modal):
@@ -11,9 +11,11 @@ class InputModal(discord.ui.Modal):
     def __init__(self, confirmation, title):
         super().__init__(timeout=600, title=title)  # Set a timeout for the modal
         self.confirmation = confirmation
+        self.submitted = False
     reason = discord.ui.TextInput(label='What is the reason?', style=discord.TextStyle.long, placeholder='Type your reason here...', max_length=500)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
+        self.submitted = True
         try:
             await self.send_message(interaction, self.confirmation)
         except discord.errors.HTTPException:
@@ -33,8 +35,10 @@ class InputModal(discord.ui.Modal):
             logging.error(e)
 
 
-async def send_modal(interaction: discord.Interaction, confirmation, title = 'Input Modal', max_length=500) -> str:
-    """Sends the modal to the channel."""
+async def send_modal(interaction: discord.Interaction, confirmation, title = 'Input Modal', max_length=500) -> str | None:
+    """Shows the modal and returns the text, or None when it was closed or timed out.
+
+    Discord doesn't report a closed modal, so that only shows once the timeout ends. Callers must stop on None."""
     view = InputModal(confirmation, title)
     view.reason.max_length = max_length
     try:
@@ -43,4 +47,4 @@ async def send_modal(interaction: discord.Interaction, confirmation, title = 'In
         await interaction.followup.send(view=view)
 
     await view.wait()
-    return view.reason.value
+    return view.reason.value if view.submitted else None

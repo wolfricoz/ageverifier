@@ -1,8 +1,8 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_response
 
+from classes.responses import send_response
 from classes.verification.idmessages import WITHDRAW_ID_TEMPLATE, close_staff_review, withdraw_custom_id
 from databases.transactions.VerificationTransactions import VerificationTransactions
 

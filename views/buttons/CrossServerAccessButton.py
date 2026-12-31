@@ -7,11 +7,11 @@ every server, so load_data() returns the member instead of storing it on the vie
 in at any await.
 """
 import discord
-from discord_py_utilities.messages import send_response
 
 from classes.AgeCalculations import AgeCalculations
 from classes.encryption import Encryption
 from classes.lobbyprocess import LobbyProcess
+from classes.responses import send_response
 from classes.support.queue import Queue
 from databases.exceptions.PendingRemoval import PendingRemoval
 from databases.transactions.UserTransactions import UserTransactions

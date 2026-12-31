@@ -1,10 +1,10 @@
 import os
 
 import discord
-from discord_py_utilities.messages import send_response
 
 from classes.configsetup import ConfigSetup
 from classes.premium import show_setup_offer
+from classes.responses import send_response
 from databases.transactions.ServerTransactions import ServerTransactions
 from resources.data.config_variables import available_toggles, channelchoices, messagechoices, rolechoices
 

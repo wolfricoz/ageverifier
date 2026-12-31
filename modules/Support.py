@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 import discord
 from discord import app_commands
 from discord.ext.commands import Bot, GroupCog
-from discord_py_utilities.messages import send_response
 
 from classes.jsonmaker import Configer
+from classes.responses import send_response
 from classes.topgg import vote_url
 from databases.transactions.ServerTransactions import ServerTransactions
 from project.data import VERSION

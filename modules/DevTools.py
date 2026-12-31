@@ -83,6 +83,8 @@ class DevTools(commands.GroupCog, name="dev", description="A set of commands for
 			await send_response(interaction, "You are not a developer", ephemeral=True)
 			return
 		message = await send_modal(interaction, "What is the announcement?", "Announcement", 1700)
+		if message is None :
+			return
 		bot = self.bot
 		supportguild = bot.get_guild(int(os.getenv('SUPPORTGUILD')))
 		channel = find_first_accessible_text_channel(supportguild)

@@ -1,11 +1,12 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.AgeCalculations import AgeCalculations
 from classes.devroom import notify_audit
 from classes.lobbyprocess import LobbyProcess
+from classes.responses import send_response
 from classes.support.queue import Queue
 from classes.verification.inform import notify_verified
 from databases.exceptions.PendingRemoval import PendingRemoval

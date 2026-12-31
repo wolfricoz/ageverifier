@@ -2,7 +2,7 @@
 import discord
 from discord import app_commands
 from discord.ext import commands
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.access import AccessControl
 from classes.devroom import notify_audit
@@ -10,6 +10,7 @@ from classes.encryption import Encryption
 from classes.gdpr import pending_removal_date
 from classes.idcheck import IdCheck
 from classes.premium import premium_only, show_hint
+from classes.responses import send_response
 from classes.support.queue import Queue
 from classes.verification.idlistnotice import notify_added_to_id_list
 from databases.current import IdVerification
@@ -89,14 +90,14 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 		await send_response(interaction, f"⌛ updating {user.mention}'s ID check entry'", ephemeral=True)
 
 		if reason is None :
-			await interaction.followup.send(f"Please include a reason")
+			await interaction.followup.send("Please include a reason", ephemeral=True)
 			return
 		existing = VerificationTransactions().get_id_info(user.id)
 		VerificationTransactions().update_check(user.id, reason, idcheck, server=interaction.guild.name)
 		if idcheck and (existing is None or not existing.idcheck) :
 			await notify_added_to_id_list(user, interaction.guild.name, reason)
 		await interaction.followup.send(
-			f"{user.mention}'s userid entry has been updated with reason: {reason} and idcheck: {idcheck}")
+			f"{user.mention}'s userid entry has been updated with reason: {reason} and idcheck: {idcheck}", ephemeral=True)
 
 	@app_commands.command(description="Removes a user's ID check entry from the database.")
 	@app_commands.checks.has_permissions(administrator=True)
@@ -136,7 +137,7 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
         """
 		await send_response(interaction, f"⌛ creating {user.mention}'s ID check entry'", ephemeral=True)
 		if reason is None :
-			await send_response(interaction, f"Please include a reason")
+			await send_response(interaction, "Please include a reason", ephemeral=True)
 			return
 		reason = discord.utils.escape_mentions(reason)
 
@@ -156,7 +157,7 @@ class idcheck(commands.GroupCog, description="Commands for managing manual ID ve
 		VerificationTransactions().update_check(user.id, reason, True, server=interaction.guild.name)
 		await notify_added_to_id_list(user, interaction.guild.name, reason)
 		await send_response(interaction,
-			f"<@{user.id}>'s userid entry has been added with reason: {reason} and idcheck: {True}")
+			f"<@{user.id}>'s userid entry has been added with reason: {reason} and idcheck: {True}", ephemeral=True)
 		await show_hint("idcheck_create", interaction)
 
 	@app_commands.command(description="Sends a direct message to a user requesting they provide their ID.")

@@ -2,9 +2,8 @@ import json
 import logging
 import os
 
-from discord_py_utilities.messages import send_response
-
 from classes import permissions
+from classes.responses import send_response
 
 whitelist_path = 'whitelist.json'
 
@@ -69,7 +68,7 @@ def remove_from_whitelist(server_id) :
 	server_id = int(server_id)
 	with open('whitelist.json', 'r') as f :
 		whitelist_data = json.load(f)
-	if server_id in whitelist_data["whitelist"] :
+	if server_id not in whitelist_data["whitelist"] :
 		return
 
 	whitelist_data["whitelist"].remove(server_id)

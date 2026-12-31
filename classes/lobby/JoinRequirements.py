@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -14,6 +15,11 @@ from databases.transactions.ServerTransactions import ServerTransactions
 from resources.data.config_variables import FAIL_ACTION
 
 
+# Discord sends a new member's presence just after the join, so give it a moment before calling them offline.
+PRESENCE_CHECKS = 5
+PRESENCE_CHECK_DELAY = 2
+
+
 class JoinRequirements :
 
 	def __init__(self, bot: Bot, member: discord.Member) -> None :
@@ -21,6 +27,7 @@ class JoinRequirements :
 		self.member = member
 		self.status = None
 		self.reason = None
+		self.presence = None
 
 	# === Main functions ===
 
@@ -123,9 +130,11 @@ class JoinRequirements :
 
 		# min_mutuals = ConfigData().get_key(self.member.guild.id, "MINIMUM_MUTUAL_GUILDS", 1)
 		min_mutuals = 1
-		if len(self.member.mutual_guilds) < min_mutuals :
+		# mutual_guilds includes the server they just joined, which says nothing about them.
+		others = [guild for guild in self.member.mutual_guilds if guild.id != self.member.guild.id]
+		if len(others) < min_mutuals :
 			self.status = True
-			self.reason = f"Account shares fewer than {min_mutuals} mutual servers with the bot."
+			self.reason = f"Account shares fewer than {min_mutuals} other server(s) with the bot."
 			return True
 		return False
 
@@ -183,7 +192,8 @@ class JoinRequirements :
 		if not self.bot.intents.presences:
 			return False
 
-		if self.member.status == discord.Status.offline :
+		member = await self.presence_member()
+		if member.status == discord.Status.offline :
 			self.status = True
 			self.reason = "Account is offline or invisible."
 			return True
@@ -196,9 +206,10 @@ class JoinRequirements :
 		if not self.bot.intents.presences:
 			return False
 		# Fails if web client is active but mobile and desktop status are both offline
-		if (self.member.web_status != discord.Status.offline and
-				self.member.desktop_status == discord.Status.offline and
-				self.member.mobile_status == discord.Status.offline) :
+		member = await self.presence_member()
+		if (member.web_status != discord.Status.offline and
+				member.desktop_status == discord.Status.offline and
+				member.mobile_status == discord.Status.offline) :
 			self.status = True
 			self.reason = "Account is connected via Web Client only."
 			return True
@@ -250,6 +261,18 @@ class JoinRequirements :
 
 		embed.set_footer(text="Security Log")
 		return embed
+
+	async def presence_member(self) -> discord.Member :
+		"""The cached member, the only one with a presence: a member fetched from the API always reads as offline."""
+		if self.presence is not None :
+			return self.presence
+		for check in range(PRESENCE_CHECKS) :
+			if check :
+				await asyncio.sleep(PRESENCE_CHECK_DELAY)
+			self.presence = self.member.guild.get_member(self.member.id) or self.member
+			if self.presence.status != discord.Status.offline :
+				break
+		return self.presence
 
 	async def refresh_member(self):
 		try:

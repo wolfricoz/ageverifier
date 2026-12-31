@@ -2,8 +2,8 @@
 import re
 
 import discord
-from discord_py_utilities.messages import send_response
 
+from classes.responses import send_response
 from databases.transactions.UserTransactions import UserTransactions
 from classes.encryption import Encryption
 

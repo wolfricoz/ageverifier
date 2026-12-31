@@ -3,8 +3,8 @@ import discord
 from discord import Interaction, ui
 # Only roles?
 from discord.ui import ChannelSelect, RoleSelect, UserSelect
-from discord_py_utilities.messages import send_response
 
+from classes.responses import send_response
 from resources.data.config_variables import VerificationMethods
 
 

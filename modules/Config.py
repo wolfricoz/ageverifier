@@ -11,7 +11,7 @@ from discord import app_commands
 from discord.app_commands import Choice
 from discord.ext import commands
 from discord_py_utilities.exceptions import NoPermissionException
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 from discord_py_utilities.permissions import check_missing_channel_permissions
 
 from classes.access import AccessControl
@@ -20,6 +20,7 @@ from classes.configsetup import ConfigSetup, defer_quietly, setup_response
 from classes.membernotes import EMBED_FIELD_LIMIT
 from classes.premium import premium_only, show_setup_offer
 from classes.messagedestination import destination_key
+from classes.responses import send_response
 from classes.support.queue import Queue
 from databases.transactions.AgeRoleTransactions import AgeRoleTransactions
 from databases.transactions.ConfigData import ConfigData

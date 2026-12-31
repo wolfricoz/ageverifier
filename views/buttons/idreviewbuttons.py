@@ -1,8 +1,9 @@
 import logging
 
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
+from classes.responses import send_response
 from databases.transactions.VerificationTransactions import VerificationTransactions
 from views.modals.inputmodal import send_modal
 
@@ -54,7 +55,9 @@ class IdReviewButton(discord.ui.View) :
 
 		from views.modals.idverify import IdVerifyModal
 
-		await interaction.response.send_modal(IdVerifyModal(member, interaction.message, reverify=self.reverify))
+		# After a restart one view serves every review, so self.reverify is lost; the embed still says it.
+		reverify = self.reverify or any(field.name == "Reverify" for field in interaction.message.embeds[0].fields)
+		await interaction.response.send_modal(IdVerifyModal(member, interaction.message, reverify=reverify))
 		return None
 
 	@discord.ui.button(label="Decline ID", style=discord.ButtonStyle.red, custom_id="decline_id")
@@ -66,15 +69,18 @@ class IdReviewButton(discord.ui.View) :
 		if member is None :
 			return await send_response(interaction, "Could not load user data from message!", ephemeral=True)
 
-		await send_modal(interaction, title="Decline ID Verification",
-		                 confirmation=f"Thank you for providing a reason for declining the ID verification for <@{member.id}>.")
+		reason = await send_modal(interaction, title="Decline ID Verification",
+		                          confirmation=f"Thank you for providing a reason for declining the ID verification for <@{member.id}>.")
+		if reason is None :
+			# Closed without a reason: the review stays open and the ID is kept.
+			return None
 		idcheck = VerificationTransactions().get_id_info(member.id)
 
 		logging.info(f"[ID Decline] {interaction.user}({interaction.user.id}) declined the ID of "
 		             f"{member.id} in {interaction.guild.name}({interaction.guild.id})")
 		await send_response(interaction,
 		                    f"Declined ID verification for: <@{member.id}> by {interaction.user.mention}", )
-		if idcheck.idmessage :
+		if idcheck and idcheck.idmessage :
 			try :
 				from classes.idcheck import IdCheck
 				await IdCheck.remove_idmessage(member, idcheck)
@@ -82,7 +88,8 @@ class IdReviewButton(discord.ui.View) :
 			except (discord.NotFound, discord.Forbidden) as e :
 				logging.info(f"Could not delete previous ID message for {member.id}: {e}")
 		await send_message(member,
-		                   "Your ID verification has been declined by the server staff with the following reason:\n")
+		                   "Your ID verification has been declined by the server staff with the following reason:\n"
+		                   f"{reason}")
 		await interaction.message.delete()
 		return None
 

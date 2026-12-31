@@ -2,7 +2,6 @@ import logging
 import os
 
 import discord
-from discord_py_utilities.messages import send_response
 
 from classes.AgeCalculations import AgeCalculations
 from classes.access import AccessControl
@@ -10,6 +9,7 @@ from classes.encryption import Encryption
 from classes.gdpr import confirm_removal_cancellation
 from classes.lobbyprocess import LobbyProcess
 from classes.lobbytimers import LobbyTimers
+from classes.responses import send_response
 from classes.templating import fit, member_context, render, stored_message
 from classes.verification.setup_check import member_message, missing_verification_settings, notify_staff
 from databases.transactions.ConfigData import ConfigData
@@ -132,6 +132,10 @@ class VerifyButton(discord.ui.View) :
 			if userinfo.idverified :
 				logging.info("user is id verified")
 				dob, age = self.get_user_data(interaction.user.id)
+				# Lazy import: idcheck pulls in the ID buttons.
+				from classes.idcheck import IdCheck
+				if await IdCheck.stop_below_minimum_age(interaction, dob, age) :
+					return True
 				message = f'Due to prior ID verification, you do not need to re-enter your date of birth and age. You will be granted access once the staff completes the verification process.'
 				LobbyTimers().add_cooldown(interaction.guild.id, interaction.user.id,
 				                           ConfigData().get_key_int_or_zero(interaction.guild.id, 'COOLDOWN'))

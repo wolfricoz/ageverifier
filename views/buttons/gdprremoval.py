@@ -2,9 +2,10 @@ import asyncio
 import logging
 
 import discord
-from discord_py_utilities.messages import send_message, send_response
+from discord_py_utilities.messages import send_message
 
 from classes.gdpr import pending_removal_date
+from classes.responses import send_response
 from classes.support.queue import Queue
 from databases.exceptions.KeyNotFound import KeyNotFound
 from databases.transactions.AgeVerificationTransactions import AgeVerificationTransactions
@@ -44,13 +45,25 @@ class GDPRRemoval(discord.ui.View) :
 				await asyncio.sleep(0)
 				await self.delete_lobby_entry(interaction, guild)
 		for guild in self.notice_guilds(interaction.client, interaction.user.id) :
-			try:
-				mod_lobby = guild.get_channel_or_thread(ConfigData().get_key_int(guild.id, "approval_channel"))
-				await send_message(mod_lobby, embed=embed)
-			except KeyNotFound:
-				pass
-			except discord.Forbidden:
-				await send_message(guild.owner, embed=embed)
+			await self.notify_server(guild, embed)
+
+	@staticmethod
+	async def notify_server(guild: discord.Guild, embed: discord.Embed) :
+		"""Posts the notice in the approval channel, else DMs the owner. Never raises, so the next server is still told."""
+		try :
+			channel_id = ConfigData().get_key_int(guild.id, "approval_channel")
+		except KeyNotFound :
+			return
+		try :
+			# A deleted channel or missing permissions raise the library's own exceptions, not discord.Forbidden.
+			await send_message(guild.get_channel_or_thread(channel_id), embed=embed)
+			return
+		except Exception as e :
+			logging.info(f"[GDPR] Could not post the removal notice in {guild.id}, trying the owner: {e}")
+		try :
+			await send_message(guild.owner, embed=embed)
+		except Exception as e :
+			logging.warning(f"[GDPR] Could not deliver the removal notice for {guild.id}: {e}")
 
 	@staticmethod
 	def notice_embed(user: discord.abc.User) -> discord.Embed :
