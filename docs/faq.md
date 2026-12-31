@@ -68,7 +68,7 @@ Turn on **Auto Update Age Roles**. Any roles you list under **Auto Update Exclud
 Premium is purchased per-server on the [dashboard](https://strykerdevelopment.com), and new subscribers get a 31-day free trial. Run `/premium` in your server to go straight to its premium page. See the [Premium](premium.html) page for the full feature list.
 
 **How long does it take for premium to sync?**
-Premium takes up to one hour to sync to the bots, if it takes longer than one hour please contact `ricostryker` on discord.
+Premium bought on the dashboard normally works straight away. If the bot misses the update, it catches up within an hour. If premium still isn't active after an hour, please contact `ricostryker` on Discord.
 
 **A member wants their data removed.**
 They can run `/gdpr removal` themselves (removed after a 30-day grace period), or request a copy with `/gdpr data`. Details are in the [Privacy Policy](privacypolicy.html).

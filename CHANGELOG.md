@@ -62,6 +62,9 @@
 - **`/gdpr data` is a complete copy.** The DM now says whether an IP address or device hash is stored and when, and how many other accounts match by IP, device or both, without naming them. The attached file adds those matches, the user blacklist, the AgeVerifier staff role, servers the member owns, the ID verification request message and every logged message with the member's age. The DM is kept under Discord's 2000 characters (`classes/gdpr_export.py`).
 
 ### Documentation
+- **Commands that don't exist:** the Getting Started, Web Dashboard and Configuration pages, the `RETURN_REMOVE_ROLE` description and the reply to turning off `SEND_JOIN_MESSAGE` now name the real commands: `/config setup`, `/lobby button` and `/lobby returnlobby`.
+- **Corrected claims:** the dashboard needs Administrator, dashboard premium normally works straight away, designing the verification page is premium, and an ID image is kept until its review is done (7 days at most).
+- **Help button on approval cards** opens the Lobby command page; its old link gave a 404.
 - **Premium page:** mentions the 31-day free trial and `/premium`, and no longer lists Website verification as premium.
 - **Privacy policy** covers the 4.0 online verification data: device fingerprints, VPN and proxy checks, verification page progress, website request and security logs, how ID images are handled during review, and the withdraw button.
 - **Configuration Guide:** the Verification Reminder, the Risk Score approval option, and a staff guide to reading the Risk Score and Potential Alts fields. **Verification Methods** describes them under Website verification.

@@ -60,7 +60,7 @@ class ApprovalButtons(discord.ui.View) :
 		super().__init__(timeout=None)
 		logging.debug(f"approval buttons: {self.reverify}")
 		button = discord.ui.Button(label='Help', style=discord.ButtonStyle.url,
-		                           url='https://wolfricoz.github.io/ageverifier/lobby.html', emoji="❓")
+		                           url='https://wolfricoz.github.io/ageverifier/commands/lobby.html', emoji="❓")
 		self.add_item(button)
 
 	async def send_message(self, guild: discord.Guild, user: discord.Member, mod_channel, id_verified=None) :

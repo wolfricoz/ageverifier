@@ -9,7 +9,7 @@ nav_order: 2
 
 This guide takes you from an empty server to a working age-verification setup, step by step. If you follow it in order, you'll have new members being welcomed, verified, and given the right roles by the end.
 
-> **In a hurry?** The fastest route is the web dashboard: run `/config configsetup` and choose **dashboard**, or head straight to the [dashboard](https://strykerdevelopment.com). It walks you through everything below with a point-and-click interface. This page covers the in-Discord method so you understand what each piece does.
+> **In a hurry?** The fastest route is the web dashboard: run `/config setup` and choose **dashboard**, or head straight to the [dashboard](https://strykerdevelopment.com). It walks you through everything below with a point-and-click interface. This page covers the in-Discord method so you understand what each piece does.
 
 ---
 
@@ -28,7 +28,7 @@ Open **Server Settings → Roles** and drag **AgeVerifier's role near the top of
 In any channel the bot can see, run:
 
 ```
-/config configsetup
+/config setup
 ```
 
 You'll be offered three ways to set up:
@@ -66,7 +66,7 @@ When you add a **Verification Add Role**, you can also give it a **minimum and m
 Put the button members will click to start verifying into your lobby channel:
 
 ```
-/lobby verify_button
+/lobby button
 ```
 
 You can customize the message that appears above the button. This is the entry point to the whole process — from here, members follow the flow described in [Verifying Your Age](verifying.html).
