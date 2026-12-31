@@ -32,10 +32,9 @@ fit together and to spot anything you've missed.
 
 1. Go to the [dashboard](https://strykerdevelopment.com).
 2. Sign in with your Discord account.
-3. Select the server you want to manage. You'll need the **Manage Server** permission on that server, just like with the
-   in-Discord commands.
+3. Select the server you want to manage. You need to own that server or have the **Administrator** permission there.
 
-You can also get a direct link from inside Discord any time by running `/config configsetup` and choosing **dashboard**.
+You can also get a direct link from inside Discord any time by running `/config setup` and choosing **dashboard**.
 
 ## Dashboard vs. slash commands
 

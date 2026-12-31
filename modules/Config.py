@@ -281,7 +281,7 @@ class Config(commands.GroupCog, name="config",
 				ConfigTransactions().toggle(interaction.guild.id, key.value, action.value.upper())
 				if key.value == "send_join_message" :
 					return send_response(interaction,
-					                     f"The lobby welcome message has been disabled. Users will no longer receive a welcome message or the verification button in the lobby channel. To allow users to verify, please use the /lobby command in the channel.",
+					                     f"The lobby welcome message has been disabled. Users will no longer receive a welcome message or the verification button in the lobby channel. To allow users to verify, please use /lobby button in the channel.",
 					                     ephemeral=True)
 		Queue().add(
 			ConfigUtils.log_change(interaction.guild, {key.value : action.value.upper()}, user_name=interaction.user.mention,

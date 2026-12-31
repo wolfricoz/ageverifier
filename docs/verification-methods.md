@@ -31,7 +31,8 @@ right starting point for the vast majority of communities.
 ## ID Verification &nbsp;·&nbsp; 💎 Premium
 
 The member confirms their age using a **photo ID**, following safe ID-handling practices (blacking out everything except
-the date of birth, and removing the image afterward). AgeVerifier never stores the ID itself — only the date of birth.
+the date of birth). The image stays in the member's DM with the bot until the review is done, for 7 days at most. After
+that, AgeVerifier only keeps the date of birth.
 
 **Choose this when:** you need a higher level of assurance than a self-entered date, for example in servers with
 stricter access requirements. Make sure your staff understand safe ID handling before enabling it — see
@@ -51,8 +52,8 @@ complete the process.
 
 **This is the default for every new server.**
 
-The verification page is a fully customizable page, allowing you to upload your own images, edit colors, add a lovely
-intro to your server and display your rules in style!
+💎 With premium you can make the page your own: upload images, change the colors, add an intro to your server and display
+your rules in style.
 
 Each member gets their own link, tied to their account. Pressing the verification button again hands back the same
 unfinished link instead of making a new one.
