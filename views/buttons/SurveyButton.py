@@ -6,7 +6,6 @@ from views.modals.SurveyModal import SurveyModal
 
 class SurveyButton(discord.ui.View) :
 	def __init__(self, ) :
-		self.guild: discord.Guild = None
 		super().__init__(timeout=None)
 		pass
 	custom_id = "Survey_buttons"
@@ -14,29 +13,30 @@ class SurveyButton(discord.ui.View) :
 	@discord.ui.button(label="Answer Survey", style=discord.ButtonStyle.green, custom_id="Asurvey")
 	async def allow(self, interaction: discord.Interaction, button: discord.ui.Button) :
 		"""This is a button"""
-		if not await self.load_data(interaction) :
+		guild = await self.load_data(interaction)
+		if guild is None :
 			return await send_response(interaction, "Could not load server data from message!", ephemeral=True)
 		await interaction.response.send_modal(
-			SurveyModal(interaction.client, "Server Feedback Survey", self.guild.id)
+			SurveyModal(interaction.client, "Server Feedback Survey", guild.id)
 		)
 		await self.disable_buttons(interaction)
 
 	async def disable_buttons(self, interaction: discord.Interaction) :
-		for item in self.children :
+		# A new view: this one is shared by every survey, so its own button must stay enabled.
+		view = SurveyButton()
+		for item in view.children :
 			item.disabled = True
 		try :
-			await interaction.message.edit(view=self)
+			await interaction.message.edit(view=view)
 		except Exception :
 			pass
 
-	async def load_data(self, interaction: discord.Interaction) :
-		"""Load data from embed"""
+	async def load_data(self, interaction: discord.Interaction) -> discord.Guild | None :
+		"""The server the survey is for, read from the embed"""
 		if len(interaction.message.embeds) < 1 :
-			return False
-		self.guild: discord.Guild = interaction.client.get_guild(interaction.message.embeds[0].footer.text)
-		if not self.guild :
-			self.guild = await interaction.client.fetch_guild(interaction.message.embeds[0].footer.text)
-			if not self.guild :
-				return False
+			return None
+		guild = interaction.client.get_guild(interaction.message.embeds[0].footer.text)
+		if not guild :
+			guild = await interaction.client.fetch_guild(interaction.message.embeds[0].footer.text)
 
-		return True
+		return guild
