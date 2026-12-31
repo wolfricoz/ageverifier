@@ -109,11 +109,13 @@ class TestClosedModal(PatchCase) :
 
 
 class TestDeclineId(PatchCase) :
-	async def decline(self, reason) :
+	async def decline(self, reason, has_record=True) :
 		member = MagicMock(id=5)
 		self.patch(idreviewbuttons, "send_modal", new=AsyncMock(return_value=reason))
 		self.patch(idreviewbuttons, "send_response", new=AsyncMock())
-		self.patch(idreviewbuttons, "VerificationTransactions")
+		records = self.patch(idreviewbuttons, "VerificationTransactions")
+		if not has_record :
+			records.return_value.get_id_info.return_value = None
 		remove = self.patch(idcheck_module.IdCheck, "remove_idmessage", new=AsyncMock())
 		dm = self.patch(idreviewbuttons, "send_message", new=AsyncMock())
 		view = idreviewbuttons.IdReviewButton()
@@ -126,6 +128,12 @@ class TestDeclineId(PatchCase) :
 		dm, remove, message = await self.decline("The note is missing")
 		self.assertTrue(dm.await_args.args[1].endswith("reason:\nThe note is missing"))
 		remove.assert_awaited_once()
+
+	async def test_a_member_without_an_id_record_can_be_declined(self) :
+		dm, remove, message = await self.decline("The note is missing", has_record=False)
+		dm.assert_awaited_once()
+		remove.assert_not_awaited()
+		message.delete.assert_awaited_once()
 
 	async def test_a_closed_dialog_keeps_the_id(self) :
 		dm, remove, message = await self.decline(None)
@@ -514,7 +522,44 @@ class TestMissingOwner(PatchCase) :
 		self.assertEqual([call.args[0] for call in servers.update.call_args_list][:2], [1, 2])
 
 
-class TestIdSubmitDestination(unittest.TestCase) :
+class TestReviewAfterRestart(PatchCase) :
+	async def test_the_review_says_whether_it_is_a_reverification(self) :
+		view = idreviewbuttons.IdReviewButton()  # As main.py registers it: one view for every review.
+		self.patch(view, "load_data", new=AsyncMock(return_value=MagicMock(id=5)))
+		plain, reverify = discord.Embed(), discord.Embed().add_field(name="Reverify", value="true")
+		for embed, expected in ((reverify, True), (plain, False)) :
+			with self.subTest(reverify=expected) :
+				interaction = MagicMock(message=MagicMock(embeds=[embed]))
+				interaction.response.send_modal = AsyncMock()
+				await view.idconfirm.callback(interaction)
+				self.assertEqual(interaction.response.send_modal.await_args.args[0].reverify, expected)
+
+
+class TestIdSubmitDestination(PatchCase) :
+	async def test_the_id_goes_to_the_channel_for_who_asked(self) :
+		upload = MagicMock(attachments=[MagicMock(size=10, to_file=AsyncMock())])
+		self.patch(idsubmitbutton, "await_message", new=AsyncMock(return_value=upload))
+		for name in ("send_response", "send_message", "attach_withdraw_button") :
+			self.patch(idsubmitbutton, name, new=AsyncMock())
+		self.patch(idsubmitbutton, "VerificationTransactions").return_value.get_id_info.return_value = None
+		channels = {"approval_channel" : MagicMock(send=AsyncMock()), "verification_failure_log" : MagicMock(send=AsyncMock())}
+		self.patch(idsubmitbutton, "ConfigData").return_value.get_key_int_or_zero.side_effect = lambda _, key : key
+		view = idsubmitbutton.IdSubmitButton()
+		own, staff = discord.Embed(), discord.Embed().add_field(name="ID Check", value="reason")
+		for embed, used, unused in ((own, "approval_channel", "verification_failure_log"),
+		                            (staff, "verification_failure_log", "approval_channel")) :
+			with self.subTest(channel=used) :
+				for channel in channels.values() :
+					channel.send.reset_mock()
+				interaction = MagicMock(message=MagicMock(embeds=[embed.set_footer(text="1")], edit=AsyncMock()))
+				interaction.response.defer = AsyncMock()
+				guild = interaction.client.get_guild.return_value
+				guild.members = [interaction.user]
+				guild.get_channel_or_thread.side_effect = channels.get
+				await view.idverify.callback(interaction)
+				channels[used].send.assert_awaited_once()
+				channels[unused].send.assert_not_awaited()
+
 	def test_the_message_says_who_asked_after_a_restart(self) :
 		view = idsubmitbutton.IdSubmitButton()
 		own, staff = discord.Embed(), discord.Embed().add_field(name="ID Check", value="reason")
