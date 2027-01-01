@@ -72,18 +72,19 @@ async def verification_opened(request: Request, guild_id: int, user_id: int, ope
 async def fetch_age(request: Request, user_id: int, viewer_id: int | None = None) :
 	"""Returns a user's decrypted date of birth. The dashboard's profile page uses it to show users their own.
 
-	viewer_id is the Discord id of whoever the caller is showing it to; each read is recorded in
-	dob_access_log (without the date of birth) so misuse of the API token can be spotted.
+	viewer_id is the Discord id of whoever the caller is showing it to, and has to be the user themself. Each
+	read is recorded in dob_access_log (without the date of birth) so misuse of the API token can be spotted.
 	"""
 	if not await Auth(request).verify() :
 		# the error is usually raised in the verify function, but this is just a final catch.
 		raise HTTPException(status_code=403)
+	if viewer_id != user_id :
+		raise HTTPException(status_code=403, detail="A date of birth is only shown to the user it belongs to.")
 	userinfo: Users = UserTransactions().get_user(user_id)
 	if userinfo is None :
 		return {"message" : "No data found for this user"}
 
 	DobAccessLogTransactions().record(userinfo.uid, viewer_id, "api /age/get")
-	# FUTURE: [SECURITY] This endpoint returns the fully decrypted date of birth of (potentially minor) users over the API. Reads are logged now; restricting it to viewer_id == user_id once the dashboard sends viewer_id would close it further.
 	return {
 		"message"       : "Reminder: this information is only for verification purposes. Do not share this information with anyone.",
 		"user_id"       : userinfo.uid,

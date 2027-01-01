@@ -3,6 +3,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
+from fastapi import HTTPException
 from sqlalchemy import text, update
 
 from classes.support.RetentionPolicy import enforce_data_retention_policy
@@ -76,9 +77,16 @@ class TestAgeGetRoute(unittest.IsolatedAsyncioTestCase) :
 		rows = DobAccessLogTransactions().get_for_user(self.uid)
 		self.assertEqual([(row.viewer, row.source) for row in rows], [(self.uid, "api /age/get")])
 
+	async def test_only_the_user_themself_can_see_it(self) :
+		for viewer in (None, uidgenerator().create()) :
+			with self.subTest(viewer=viewer), self.assertRaises(HTTPException) as refused :
+				await self.call(self.uid, viewer_id=viewer)
+			self.assertEqual(refused.exception.status_code, 403)
+		self.assertEqual(DobAccessLogTransactions().count_for_user(self.uid), 0)
+
 	async def test_an_unknown_user_logs_nothing(self) :
 		other = uidgenerator().create()
-		result = await self.call(other)
+		result = await self.call(other, viewer_id=other)
 		self.assertNotIn("date_of_birth", result)
 		self.assertEqual(DobAccessLogTransactions().count_for_user(other), 0)
 
