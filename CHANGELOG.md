@@ -92,6 +92,7 @@
 - **Sentry errors** in config channel lookups (deleted channels retried until the queue timeout), invite logging, lobby flows, `dob_to_age` with `-` and `.` separators, the ID submit button timing out, already-deleted messages and permission notices.
 
 ### Privacy
+- **Dates of birth only to their owner.** The API endpoint the dashboard's profile page uses (`/age/get`) refuses a request unless the viewer is the user themself.
 - **Dates of birth are kept out of the logs.** `dob` options are redacted in the slash-command log, which is also sent to Sentry.
 - **Members waiting on a GDPR removal** no longer show up as IP or device alts during the 30 day grace period.
 - **`/gdpr data` is a complete copy.** The DM now says whether an IP address or device hash is stored and when, and how many other accounts match by IP, device or both, without naming them. The attached file adds those matches, the user blacklist, the AgeVerifier staff role, servers the member owns, the ID verification request message and every logged message with the member's age. The DM is kept under Discord's 2000 characters (`classes/gdpr_export.py`).
